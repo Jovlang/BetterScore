@@ -20,7 +20,7 @@ const entries = [
   record(`{%AUX_DIR%}/${name}|template.4se`, nested),
 ];
 const fixture = Buffer.concat([signature, first, ...entries]);
-async function scan(data, limits, signal) {
+async function scan(data, limits, signal, visitor) {
   const results = [];
   for await (const row of scan4sb({
     size: data.length,
@@ -28,7 +28,7 @@ async function scan(data, limits, signal) {
       assert.ok(length <= 65536);
       return data.subarray(offset, offset + length);
     },
-  }, limits, signal)) results.push(row);
+  }, limits, signal, visitor)) results.push(row);
   return results;
 }
 test("preserves record order, logical paths and decomposed UTF-8 names", async () => {
@@ -43,6 +43,19 @@ test("rejects a bad gzip CRC trailer", async () => {
   const broken = Buffer.from(fixture);
   broken[broken.length - 8] ^= 1;
   await assert.rejects(scan(broken), /Record 4/);
+});
+test("visitor receives original bytes only after the record passed gzip validation", async () => {
+  const payloads = [];
+  const visitor = {
+    collect: (ordinal) => ordinal === 4,
+    visit: async (_, bytes) => payloads.push(Buffer.from(bytes)),
+  };
+  await scan(fixture, defaultLimits, undefined, visitor);
+  assert.deepEqual(payloads, [nested]);
+  const broken = Buffer.from(fixture);
+  broken[broken.length - 8] ^= 1;
+  await assert.rejects(scan(broken, defaultLimits, undefined, visitor), /Record 4/);
+  assert.deepEqual(payloads, [nested]);
 });
 test("rejects truncation, unknown signature and missing metadata", async () => {
   await assert.rejects(scan(fixture.subarray(0, -1)), /Truncated payload/);

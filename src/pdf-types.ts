@@ -1,6 +1,8 @@
 export interface PdfViewport {
   width: number;
   height: number;
+  convertToPdfPoint?(x: number, y: number): number[];
+  convertToViewportPoint?(x: number, y: number): number[];
 }
 
 export interface PdfRenderTask {

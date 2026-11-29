@@ -1,11 +1,15 @@
 import type {PdfPage, PdfRenderTask, PdfViewport} from "./pdf-types";
 import type {StrokePoint} from "./model";
+import {referenceRasterPlacement} from "./raster-placement";
+import type {PdfRasterPlacement} from "./raster-placement";
 
 export interface PageSurfacePointerHandlers {
   onPointerDown: (surface: PageSurface, event: PointerEvent) => void;
   onPointerMove: (surface: PageSurface, event: PointerEvent) => void;
   onPointerEnd: (surface: PageSurface, event: PointerEvent) => void;
   onSurfaceDestroy?: (surface: PageSurface) => void;
+  rasterUrl?: (pageNumber: number) => string | undefined;
+  onRasterError?: (pageNumber: number) => void;
 }
 
 export interface PageSurfaceGeometry {
@@ -23,6 +27,9 @@ export class PageSurface {
   private renderTask: PdfRenderTask | null = null;
   private rendered = false;
   private destroyed = false;
+  private raster: HTMLImageElement | null = null;
+  private rasterCanvas: HTMLCanvasElement | null = null;
+  private rasterPlacement: PdfRasterPlacement | null = null;
 
   constructor(
     readonly element: HTMLElement,
@@ -46,6 +53,14 @@ export class PageSurface {
     if (!annotationContext) throw new Error("Annotation canvas is not available");
     this.annotationContext = annotationContext;
     this.sizeCanvases();
+    const rasterUrl = this.pointerHandlers.rasterUrl?.(pageNumber);
+    if (rasterUrl) {
+      const img = this.element.ownerDocument.createElement("img");
+      img.onload = () => this.positionRaster();
+      img.onerror = () => this.pointerHandlers.onRasterError?.(pageNumber);
+      this.raster = img;
+      img.src = rasterUrl;
+    }
 
     this.overlay.addEventListener("pointerdown", this.handlePointerDown);
     this.overlay.addEventListener("pointermove", this.handlePointerMove);
@@ -81,6 +96,59 @@ export class PageSurface {
     this.overlay.width = Math.ceil(this.cssWidth * pixelRatio);
     this.overlay.height = Math.ceil(this.cssHeight * pixelRatio);
     this.annotationContext.scale(pixelRatio, pixelRatio);
+    this.positionRaster();
+  }
+
+  private positionRaster(): void {
+    const image = this.raster;
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+    const viewport = this.geometry.cssViewport;
+    const forward = viewport.convertToViewportPoint?.bind(viewport);
+    if (!forward) {
+      this.pointerHandlers.onRasterError?.(this.pageNumber);
+      return;
+    }
+    if (!this.rasterPlacement) {
+      const reference = this.page.getViewport({scale: 1});
+      const inverse = reference.convertToPdfPoint?.bind(reference);
+      if (!inverse) {
+        this.pointerHandlers.onRasterError?.(this.pageNumber);
+        return;
+      }
+      this.rasterPlacement = referenceRasterPlacement({
+        width: reference.width, height: reference.height, convertToPdfPoint: inverse,
+      }, image.naturalWidth, image.naturalHeight);
+    }
+    const {origin, right, bottom} = this.rasterPlacement;
+    const [x = 0, y = 0] = forward(...origin);
+    const [rx = x, ry = y] = forward(...right);
+    const [bx = x, by = y] = forward(...bottom);
+    // Draw intrinsic PNG pixels into a page-sized backing store. An in-DOM
+    // <img> can be resized by theme rules before its transform is applied.
+    const canvas = this.rasterCanvas ?? this.element.ownerDocument.createElement("canvas");
+    if (!this.rasterCanvas) {
+      canvas.className = "betterscore-imported-raster";
+      canvas.setAttribute("aria-hidden", "true");
+      this.overlay.before(canvas);
+      this.rasterCanvas = canvas;
+    }
+    canvas.width = this.overlay.width;
+    canvas.height = this.overlay.height;
+    canvas.style.width = `${this.cssWidth}px`;
+    canvas.style.height = `${this.cssHeight}px`;
+    const context = canvas.getContext("2d");
+    if (!context) {
+      this.pointerHandlers.onRasterError?.(this.pageNumber);
+      return;
+    }
+    const sx = canvas.width / this.cssWidth;
+    const sy = canvas.height / this.cssHeight;
+    context.setTransform(
+      sx * (rx - x) / image.naturalWidth, sy * (ry - y) / image.naturalWidth,
+      sx * (bx - x) / image.naturalHeight, sy * (by - y) / image.naturalHeight,
+      sx * x, sy * y,
+    );
+    context.drawImage(image, 0, 0, image.naturalWidth, image.naturalHeight);
   }
 
   async renderPdf(): Promise<void> {
@@ -174,6 +242,17 @@ export class PageSurface {
     this.overlay.width = 0;
     this.overlay.height = 0;
     this.pdfCanvas.remove();
+    if (this.raster) {
+      this.raster.onload = this.raster.onerror = null;
+      this.raster.removeAttribute("src");
+      this.raster.remove();
+      this.raster = null;
+    }
+    if (this.rasterCanvas) {
+      this.rasterCanvas.width = this.rasterCanvas.height = 0;
+      this.rasterCanvas.remove();
+      this.rasterCanvas = null;
+    }
     this.overlay.remove();
     this.element.removeClass("is-mounted");
     if (activeTask) {
@@ -187,6 +266,7 @@ export class PageSurface {
   getCanvasPixelArea(): number {
     return this.pdfCanvas.width * this.pdfCanvas.height
       + this.overlay.width * this.overlay.height
+      + (this.rasterCanvas ? this.rasterCanvas.width * this.rasterCanvas.height : 0)
       + (this.pendingCanvas ? this.pendingCanvas.width * this.pendingCanvas.height : 0);
   }
 

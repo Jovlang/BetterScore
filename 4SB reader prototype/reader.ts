@@ -20,6 +20,11 @@ export interface RecordInfo {
   expandedBytes: number;
 }
 
+export interface PayloadVisitor {
+  collect(ordinal: number, name: string): boolean;
+  visit(record: RecordInfo, payload: ArrayBuffer): Promise<void>;
+}
+
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const chunkSize = 64 * 1024;
 
@@ -38,6 +43,7 @@ export async function* scan4sb(
   source: ByteSource,
   limits = defaultLimits,
   signal?: AbortSignal,
+  visitor?: PayloadVisitor,
 ): AsyncGenerator<RecordInfo> {
   if (!Number.isSafeInteger(source.size) || source.size < 0) {
     throw new Error("Invalid source size");
@@ -71,17 +77,18 @@ export async function* scan4sb(
       if (compressedBytes > source.size - offset) throw new Error("Truncated payload");
       const end = offset + compressedBytes;
       let cursor = offset;
-      const input = new ReadableStream<Uint8Array>({
+      const input = new ReadableStream<BufferSource>({
         async pull(controller) {
           if (cursor === end) return controller.close();
           const bytes = await exact(cursor, Math.min(end - cursor, chunkSize));
           cursor += bytes.length;
-          controller.enqueue(bytes);
+          controller.enqueue(Uint8Array.from(bytes));
         },
       });
       const payload = input.pipeThrough(new DecompressionStream("gzip")).getReader();
       let expandedBytes = 0;
       let prefix = "";
+      const chunks: Uint8Array[] | null = visitor?.collect(ordinal, name) ? [] : null;
       try {
         for (;;) {
           signal?.throwIfAborted();
@@ -95,6 +102,7 @@ export async function* scan4sb(
           if (ordinal === 1 && prefix.length < 8) {
             prefix += String.fromCharCode(...value.subarray(0, 8 - prefix.length));
           }
+          chunks?.push(value);
         }
       } finally {
         await payload.cancel().catch(() => {});
@@ -104,7 +112,18 @@ export async function* scan4sb(
         throw new Error("First payload is not a binary plist");
       }
       position = end;
-      yield { ordinal, name, offset, compressedBytes, expandedBytes };
+      const info = { ordinal, name, offset, compressedBytes, expandedBytes };
+      if (chunks && visitor) {
+        const bytes = new Uint8Array(expandedBytes);
+        let written = 0;
+        for (const chunk of chunks) {
+          bytes.set(chunk, written);
+          written += chunk.length;
+        }
+        signal?.throwIfAborted();
+        await visitor.visit(info, bytes.buffer);
+      }
+      yield info;
     } catch (cause) {
       signal?.throwIfAborted();
       throw new Error(`Record ${ordinal} at byte ${position}: ${String(cause)}`, { cause });

@@ -24,6 +24,7 @@ import type {PageCacheOptions} from "./page-surface-manager";
 import {rememberReadingPosition, restoreReadingPosition} from "./reading-position";
 import {SaveCoordinator} from "./save-coordinator";
 import type {ViewerState, ViewMode} from "./viewer-layout";
+import {Experimental4sbModal} from "./experimental-4sb";
 
 export default class BetterScorePlugin extends Plugin {
   private pluginSettings: BetterScoreSettings = normalizeSettings(null);
@@ -56,6 +57,11 @@ export default class BetterScorePlugin extends Plugin {
       )
     );
     this.addSettingTab(new BetterScoreSettingTab(this.app, this));
+    if (!Platform.isMobile) this.addCommand({
+      id: "import-4sb-experimental",
+      name: "Import forScore archive (.4sb, experimental)",
+      callback: () => new Experimental4sbModal(this.app).open()
+    });
     this.registerDomEvent(document, "visibilitychange", () => {
       if (document.visibilityState === "hidden") void this.flushPluginData();
     });

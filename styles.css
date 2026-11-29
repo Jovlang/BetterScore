@@ -195,7 +195,8 @@
 }
 
 .betterscore-pdf-canvas,
-.betterscore-ink-canvas {
+.betterscore-ink-canvas,
+.betterscore-imported-raster {
   display: block;
   inset: 0;
   position: absolute;
@@ -204,6 +205,10 @@
 .betterscore-ink-canvas {
   cursor: crosshair;
   touch-action: none;
+}
+
+.betterscore-imported-raster {
+  pointer-events: none;
 }
 
 .betterscore-loading,
