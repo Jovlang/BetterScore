@@ -369,7 +369,7 @@ export class BetterScoreView extends FileView {
       }
       this.pdf = (await pdfjs.getDocument({data}).promise) as PdfDocument;
       const rasters = await readExperimentalRasters(this.app.vault, file, source.fingerprint, this.pdf.numPages)
-        .catch(() => ({urls: new Map<number, string>(), warning: "Could not read the 4SB raster descriptor."}));
+        .catch(() => ({urls: new Map<number, string>(), settings: undefined, warning: "Could not read the 4SB raster descriptor."}));
       if (rasters.warning) new Notice(`BetterScore: ${rasters.warning}`);
       this.navigationController = new NavigationController(
         this.pdf.numPages,
@@ -382,6 +382,7 @@ export class BetterScoreView extends FileView {
       this.scoreContainer.empty();
       this.surfaceManager = new PageSurfaceManager(this.scoreContainer, this.pdf, {
         rasterUrl: (page) => rasters.urls.get(page),
+        importedPage: (page) => rasters.settings?.get(page),
         onRasterError: (page) => new Notice(`BetterScore: Could not display experimental 4SB overlay on page ${page}.`),
         onPointerDown: (surface, event) => this.handlePointerDown(surface, event),
         onPointerMove: (surface, event) => this.handlePointerMove(surface, event),
@@ -553,7 +554,7 @@ export class BetterScoreView extends FileView {
     if (this.exportButton) this.exportButton.disabled = true;
     const sourceFile = this.file;
     if (this.app.vault.getAbstractFileByPath(sourceFile.path + ".4sb-raster.json")) {
-      new Notice("Experimental 4SB raster layers are not included in flattened exports.");
+      new Notice("Imported 4SB layers and page rotations are not included in flattened exports.");
     }
     try {
       await this.flushSave();

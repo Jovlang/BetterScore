@@ -3,11 +3,14 @@ import type {StrokePoint} from "./model";
 import {referenceRasterPlacement} from "./raster-placement";
 import type {PdfRasterPlacement} from "./raster-placement";
 
+import type {ImportedPage} from "./4sb-page-metadata";
+
 export interface PageSurfacePointerHandlers {
   onPointerDown: (surface: PageSurface, event: PointerEvent) => void;
   onPointerMove: (surface: PageSurface, event: PointerEvent) => void;
   onPointerEnd: (surface: PageSurface, event: PointerEvent) => void;
   onSurfaceDestroy?: (surface: PageSurface) => void;
+  importedPage?: (pageNumber: number) => ImportedPage | undefined;
   rasterUrl?: (pageNumber: number) => string | undefined;
   onRasterError?: (pageNumber: number) => void;
 }
@@ -29,6 +32,8 @@ export class PageSurface {
   private destroyed = false;
   private raster: HTMLImageElement | null = null;
   private rasterCanvas: HTMLCanvasElement | null = null;
+  private readonly importedPage?: ImportedPage;
+  private importedText: HTMLElement | null = null;
   private rasterPlacement: PdfRasterPlacement | null = null;
 
   constructor(
@@ -52,6 +57,8 @@ export class PageSurface {
     const annotationContext = this.overlay.getContext("2d");
     if (!annotationContext) throw new Error("Annotation canvas is not available");
     this.annotationContext = annotationContext;
+    this.importedPage = this.pointerHandlers.importedPage?.(pageNumber);
+    this.mountImportedText();
     this.sizeCanvases();
     const rasterUrl = this.pointerHandlers.rasterUrl?.(pageNumber);
     if (rasterUrl) {
@@ -96,7 +103,27 @@ export class PageSurface {
     this.overlay.width = Math.ceil(this.cssWidth * pixelRatio);
     this.overlay.height = Math.ceil(this.cssHeight * pixelRatio);
     this.annotationContext.scale(pixelRatio, pixelRatio);
+    if (this.importedText) this.importedText.style.fontSize = this.cssWidth + "px";
     this.positionRaster();
+  }
+
+  private mountImportedText(): void {
+    if (!this.importedPage?.text?.length) return;
+    const layer = this.element.ownerDocument.createElement("div");
+    Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
+    for (const item of this.importedPage.text) {
+      const text = this.element.ownerDocument.createElement("div");
+      text.textContent = item.text;
+      Object.assign(text.style, {
+        position: "absolute", left: item.x * 100 + "%", top: item.y * 100 + "%",
+        width: item.width * 100 + "%", fontSize: item.size + "em", color: item.color,
+        fontWeight: item.bold ? "bold" : "normal", fontFamily: "Helvetica, Arial, sans-serif",
+        lineHeight: "1.2", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
+      });
+      layer.append(text);
+    }
+    this.overlay.before(layer);
+    this.importedText = layer;
   }
 
   private positionRaster(): void {
@@ -129,7 +156,7 @@ export class PageSurface {
     if (!this.rasterCanvas) {
       canvas.className = "betterscore-imported-raster";
       canvas.setAttribute("aria-hidden", "true");
-      this.overlay.before(canvas);
+      (this.importedText ?? this.overlay).before(canvas);
       this.rasterCanvas = canvas;
     }
     canvas.width = this.overlay.width;
@@ -167,6 +194,8 @@ export class PageSurface {
       // Keep the last good bitmap in the DOM until the sharp replacement is ready.
       const canvas = this.element.ownerDocument.createElement("canvas");
       canvas.className = "betterscore-pdf-canvas";
+      // Apply fine rotation to the PDF, beneath screen-oriented annotation layers.
+      if (this.importedPage?.rotation) canvas.style.transform = "rotate(" + this.importedPage.rotation + "rad)";
       canvas.width = Math.ceil(geometry.renderViewport.width);
       canvas.height = Math.ceil(geometry.renderViewport.height);
       canvas.style.width = `${geometry.cssViewport.width}px`;
@@ -253,6 +282,8 @@ export class PageSurface {
       this.rasterCanvas.remove();
       this.rasterCanvas = null;
     }
+    this.importedText?.remove();
+    this.importedText = null;
     this.overlay.remove();
     this.element.removeClass("is-mounted");
     if (activeTask) {

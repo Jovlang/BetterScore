@@ -3,6 +3,9 @@ import {scan4sb} from "../4SB reader prototype/reader";
 import type {RecordInfo} from "../4SB reader prototype/reader";
 import {createSourceIdentity} from "./source-identity";
 
+import {readPageMetadata, validateImportedText, validRotation} from "./4sb-page-metadata";
+import type {ImportedPage} from "./4sb-page-metadata";
+
 const assetFolder = "_4sb-assets";
 const descriptorSuffix = ".4sb-raster.json";
 interface ImportedRecord extends RecordInfo {
@@ -69,6 +72,7 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
   await vault.createFolder(root);
   const marker = await vault.create(`${root}/Incomplete import.md`,
     "This test import did not complete yet. Keep or remove this isolated folder manually after reviewing its contents. The original archive was not modified.");
+  const metadata: {result?: ReturnType<typeof readPageMetadata>; failed?: boolean} = {};
   const records: ImportedRecord[] = [];
   const pdfs = new Map<string, Array<{path: string; fingerprint: string}>>();
   const overlays: Array<{row: ImportedRecord; key: string; page: number; name: string}> = [];
@@ -87,7 +91,9 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
         const id = String(entry.ordinal).padStart(4, "0");
         if (entry.ordinal === 1) {
           row.destination = "Source metadata.plist";
-          row.association = "Preserved verbatim; metadata, setlists and track links are not applied.";
+          row.association = "Preserved verbatim; setlists and track links are not applied.";
+          try { metadata.result = readPageMetadata(payload); }
+          catch { metadata.failed = true; }
         } else if (doc?.[1]) {
           row.destination = `${id} - ${safeScoreStem(doc[1])}.pdf`;
           const identity = await createSourceIdentity(row.destination, payload);
@@ -138,16 +144,35 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
         row.association = "Not rendered: duplicate page overlay.";
       }
     }
+    const pageSettings = new Map<string, Record<string, ImportedPage>>();
+    const metadataReport: string[] = [];
+    if (metadata.failed) metadataReport.push("Page metadata could not be decoded; source plist preserved.");
+    if (metadata.result?.skipped) metadataReport.push("Unsupported page metadata fields skipped: " + metadata.result.skipped);
+    for (const [key, pages] of metadata.result?.scores ?? []) {
+      const candidates = pdfs.get(key);
+      if (candidates?.length !== 1) {
+        metadataReport.push("Page metadata unresolved (missing or ambiguous PDF): " + JSON.stringify(key));
+        continue;
+      }
+      const pdf = candidates[0]!;
+      if (!layers.has(pdf.path)) layers.set(pdf.path, {fingerprint: pdf.fingerprint, pages: {}});
+      pageSettings.set(pdf.path, Object.fromEntries(pages));
+    }
     for (const [path, layer] of layers) {
       signal.throwIfAborted();
-      await vault.create(`${root}/${path}${descriptorSuffix}`, JSON.stringify({version: 1, ...layer}, null, 2));
+      let descriptor = JSON.stringify({version: 1, ...layer, pageSettings: pageSettings.get(path)});
+      if (new TextEncoder().encode(descriptor).length > 1024 * 1024) {
+        descriptor = JSON.stringify({version: 1, ...layer});
+        metadataReport.push("Page metadata skipped due to descriptor size limit: " + path);
+      }
+      await vault.create(`${root}/${path}${descriptorSuffix}`, descriptor);
     }
     signal.throwIfAborted();
     await vault.create(`${root}/Import report.md`, [
       "# Experimental 4SB import", "", `Archive: ${JSON.stringify(file.name)}`,
       `Records accounted for: ${records.length}`, "",
-      "Raster placement assumes the no-override reference fit. forScore crop/rotation overrides, structured text and 4SE are not applied. BetterScore's flattened export does not include imported 4SB raster layers.",
-      "", ...records.map(row => `- #${row.ordinal} ${JSON.stringify(row.name)} → ${row.destination}. ${row.association ?? "Original PDF preserved."}`),
+      "Raster placement assumes the no-override reference fit. Supported text and fine page rotation are experimental. Custom crop/zoom, full text styling, and 4SE are not applied. Flattened export omits imported 4SB layers and rotations.",
+      "", ...metadataReport, "", ...records.map(row => `- #${row.ordinal} ${JSON.stringify(row.name)} → ${row.destination}. ${row.association ?? "Original PDF preserved."}`),
     ].join("\n"));
     await vault.trash(marker, false);
     return root;
@@ -158,12 +183,12 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
 
 export async function readExperimentalRasters(
   vault: Vault, pdf: TFile, fingerprint: string, pageCount: number,
-): Promise<{urls: Map<number, string>; warning?: string}> {
+): Promise<{urls: Map<number, string>; settings?: Map<number, ImportedPage>; warning?: string}> {
   const urls = new Map<number, string>();
   const descriptor = vault.getAbstractFileByPath(pdf.path + descriptorSuffix);
   if (!(descriptor instanceof TFile)) return {urls};
   if (pdf.parent && vault.getAbstractFileByPath(`${pdf.parent.path}/Incomplete import.md`)) {
-    return {urls, warning: "4SB import is incomplete; raster layers were not loaded."};
+    return {urls, warning: "4SB import is incomplete; imported layers were not loaded."};
   }
   if (descriptor.stat.size > 1024 * 1024) return {urls, warning: "4SB raster descriptor is too large."};
   const data = JSON.parse(await vault.read(descriptor));
@@ -184,5 +209,21 @@ export async function readExperimentalRasters(
     if (asset instanceof TFile) urls.set(page, vault.getResourcePath(asset));
     else skipped++;
   }
-  return {urls, warning: skipped ? `${skipped} 4SB overlay(s) have missing files or invalid pages.` : undefined};
+  const settings = new Map<number, ImportedPage>();
+  if (data.pageSettings && typeof data.pageSettings === "object" && !Array.isArray(data.pageSettings)) {
+    for (const [key, raw] of Object.entries(data.pageSettings)) {
+      const page = Number(key);
+      if (!/^[1-9]\d*$/.test(key) || page > pageCount || !raw || typeof raw !== "object") { skipped++; continue; }
+      const candidate = raw as ImportedPage;
+      const entry: ImportedPage = {};
+      if (validRotation(candidate.rotation)) entry.rotation = candidate.rotation;
+      else if (candidate.rotation !== undefined) skipped++;
+      if (Array.isArray(candidate.text)) {
+        entry.text = candidate.text.slice(0, 2000).filter(validateImportedText);
+        skipped += candidate.text.length - entry.text.length;
+      } else if (candidate.text !== undefined) skipped++;
+      settings.set(page, entry);
+    }
+  }
+  return {urls, settings, warning: skipped ? `${skipped} imported 4SB item(s) have missing files or invalid metadata.` : undefined};
 }
