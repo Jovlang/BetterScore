@@ -4,7 +4,21 @@ const maxTracks = 100;
 const audioExtension = /\.(mp3|m4a|aac|wav|ogg|opus|flac|caf|mp4|webm)$/i;
 const unsafe = /[:\\\u0000-\u001f\u007f]/;
 
-export interface ScoreTrack { label: string; path: string }
+export interface AudioMarker { id: string; label: string; seconds: number }
+export interface ScoreTrack { label: string; path: string; markers?: AudioMarker[] }
+
+export function validAudioMarkers(value: unknown): value is AudioMarker[] {
+  if (!Array.isArray(value) || value.length > 100) return false;
+  const ids = new Set<string>();
+  return value.every(marker => {
+    if (!marker || typeof marker.id !== "string" || !/^[a-z0-9-]{1,64}$/i.test(marker.id) ||
+        typeof marker.label !== "string" || !marker.label.trim() || marker.label.length > 120 ||
+        !Number.isFinite(marker.seconds) || marker.seconds < 0 || marker.seconds > 7 * 86400 ||
+        ids.has(marker.id)) return false;
+    ids.add(marker.id);
+    return true;
+  });
+}
 export interface ScoreAudioDocument { version: 1; fingerprint: string; tracks: ScoreTrack[] }
 
 export function isAudioPath(path: string): boolean {
@@ -41,7 +55,8 @@ export function parseScoreAudio(raw: string, fingerprint: string, scorePath: str
   const data = JSON.parse(raw) as Partial<ScoreAudioDocument> | null;
   if (data?.version !== 1 || !Array.isArray(data.tracks) || data.tracks.length > maxTracks ||
       !data.tracks.every(track => track && typeof track.label === "string" && track.label.trim() && track.label.length <= 120 &&
-        typeof track.path === "string" && resolveAudioPath(scorePath, track.path))) {
+        typeof track.path === "string" && resolveAudioPath(scorePath, track.path) &&
+        (track.markers === undefined || validAudioMarkers(track.markers)))) {
     throw new Error("Audio sidecar has an unsupported format.");
   }
   if (data.fingerprint !== fingerprint) throw new Error("Audio sidecar belongs to a different PDF.");

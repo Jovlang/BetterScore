@@ -32,3 +32,14 @@ test("multiple tracks round-trip; unsupported or foreign sidecars are rejected",
   assert.throws(() => parseScoreAudio(raw.replace("Piano.mp3", "../../../Bad.mp3"), fingerprint, score), /unsupported/);
   assert.throws(() => parseScoreAudio(" ".repeat(262145), fingerprint, score), /too large/);
 });
+
+test("named markers round-trip per track and invalid markers are rejected", () => {
+  const bass = {label: "Bass", path: "Bass.mp3", markers: [
+    {id: "bass-1", label: "Første bassinnsats", seconds: 3766.45},
+  ]};
+  const data = {version: 1 as const, fingerprint, tracks: [bass, {label: "Orchestra", path: "Orchestra.mp3"}]};
+  const raw = serializeScoreAudio(data, score);
+  assert.deepEqual(parseScoreAudio(raw, fingerprint, score), data);
+  assert.throws(() => parseScoreAudio(raw.replace("3766.45", "-1"), fingerprint, score), /unsupported/);
+  assert.throws(() => serializeScoreAudio({...data, tracks: [{...bass, markers: [...bass.markers, ...bass.markers]}]}, score), /unsupported/);
+});

@@ -1,9 +1,9 @@
-import {App, FuzzySuggestModal, Menu, Modal, TFile, setIcon} from "obsidian";
+import {App, FuzzySuggestModal, Menu, Modal, Setting, TFile, setIcon} from "obsidian";
 import {
   audioSidecarSuffix, isAudioPath, maxAudioSidecarBytes, parseScoreAudio,
   relativeAudioPath, resolveAudioPath, serializeScoreAudio,
 } from "./score-audio-model";
-import type {ScoreAudioDocument, ScoreTrack} from "./score-audio-model";
+import type {AudioMarker, ScoreAudioDocument, ScoreTrack} from "./score-audio-model";
 
 class TrackPicker extends FuzzySuggestModal<TFile> {
   constructor(private readonly host: App, private readonly choose: (file: TFile) => void) {
@@ -16,13 +16,13 @@ class TrackPicker extends FuzzySuggestModal<TFile> {
 }
 
 class TrackNameModal extends Modal {
-  constructor(app: App, private readonly initial: string, private readonly submit: (label: string) => void) {
+  constructor(app: App, private readonly initial: string, private readonly submit: (label: string) => void, private readonly heading = "Name audio track") {
     super(app);
   }
   onOpen(): void {
-    this.titleEl.setText("Name audio track");
+    this.titleEl.setText(this.heading);
     const form = this.contentEl.createEl("form");
-    const name = form.createEl("input", {type: "text", attr: {"aria-label": "Track name", maxlength: "120", required: ""}});
+    const name = form.createEl("input", {type: "text", attr: {"aria-label": this.heading, maxlength: "120", required: ""}});
     name.value = this.initial;
     form.createEl("button", {text: "Save name", attr: {type: "submit"}});
     form.onsubmit = event => {
@@ -37,6 +37,23 @@ class TrackNameModal extends Modal {
   }
 }
 
+class MarkerManager extends Modal {
+  constructor(app: App, private readonly markers: AudioMarker[], private readonly remove: (marker: AudioMarker) => void) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.titleEl.setText("Manage audio markers");
+    for (const marker of this.markers) {
+      new Setting(this.contentEl).setName(marker.label).setDesc(formatTime(marker.seconds))
+        .addButton(button => button.setButtonText("Remove").onClick(() => {
+          this.close();
+          this.remove(marker);
+        }));
+    }
+  }
+}
+
 const rates = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
 export class ScoreAudioPanel {
@@ -47,6 +64,7 @@ export class ScoreAudioPanel {
   private readonly seek: HTMLInputElement;
   private readonly time: HTMLElement;
   private readonly player: HTMLAudioElement;
+  private readonly bookmarks: HTMLButtonElement;
   private readonly speed: HTMLButtonElement;
   private rate = 1;
   private readonly status: HTMLElement;
@@ -83,6 +101,11 @@ export class ScoreAudioPanel {
       attr: {type: "button", "aria-label": "Playback speed: 100%", "aria-haspopup": "menu"},
     });
     this.speed.onclick = () => this.showSpeeds();
+    this.bookmarks = controls.createEl("button", {
+      cls: "clickable-icon", attr: {type: "button", "aria-label": "Audio markers", title: "Audio markers", "aria-haspopup": "menu"},
+    });
+    setIcon(this.bookmarks, "bookmark");
+    this.bookmarks.onclick = () => this.showMarkers();
     this.player = this.panel.createEl("audio", {attr: {preload: "metadata", hidden: ""}});
     this.player.preservesPitch = true;
     // Older WebKit versions expose the prefixed pitch control.
@@ -145,6 +168,52 @@ export class ScoreAudioPanel {
     }
     const rect = this.trackTitle.getBoundingClientRect();
     menu.showAtPosition({x: rect.left, y: rect.bottom}, this.trackTitle.ownerDocument);
+  }
+
+  private showMarkers(): void {
+    const track = this.data.tracks[this.selected];
+    if (!track) return;
+    const menu = new Menu();
+    const markers = [...(track.markers ?? [])].sort((a, b) => a.seconds - b.seconds);
+    for (const marker of markers) {
+      menu.addItem(item => item.setTitle(formatTime(marker.seconds) + " · " + marker.label)
+        .setDisabled(this.seek.disabled || marker.seconds > this.player.duration).onClick(() => {
+          if (this.data.tracks[this.selected]?.path !== track.path || this.seek.disabled) return;
+          this.player.currentTime = Math.min(marker.seconds, this.player.duration);
+          this.updateTransport();
+        }));
+    }
+    if (markers.length) menu.addSeparator();
+    menu.addItem(item => item.setTitle("Mark " + formatTime(this.player.currentTime)).setIcon("bookmark-plus")
+      .setDisabled(!this.editable || this.busy || this.seek.disabled || markers.length >= 100).onClick(() => {
+        const seconds = this.player.currentTime;
+        const modal = new TrackNameModal(this.app, "", label => {
+          this.changeMarkers(track, current => [...current, {id: crypto.randomUUID(), label, seconds}]);
+        }, "Name audio marker");
+        this.modal = modal;
+        modal.open();
+      }));
+    if (markers.length) {
+      menu.addItem(item => item.setTitle("Manage markers…").setIcon("list")
+        .setDisabled(!this.editable || this.busy).onClick(() => {
+          const modal = new MarkerManager(this.app, markers, marker => {
+            this.changeMarkers(track, current => current.filter(candidate => candidate.id !== marker.id));
+          });
+          this.modal = modal;
+          modal.open();
+        }));
+    }
+    const rect = this.bookmarks.getBoundingClientRect();
+    menu.showAtPosition({x: rect.left, y: rect.bottom}, this.bookmarks.ownerDocument);
+  }
+
+  private changeMarkers(track: ScoreTrack, update: (markers: AudioMarker[]) => AudioMarker[]): void {
+    void this.edit(tracks => {
+      const index = this.findTrack(tracks, track);
+      const current = tracks[index]!;
+      tracks[index] = {...current, markers: update(current.markers ?? [])};
+      return index;
+    }, true);
   }
 
   private showSpeeds(): void {
@@ -212,6 +281,7 @@ export class ScoreAudioPanel {
     this.play.title = action;
     this.play.disabled = !available;
     this.speed.disabled = !available;
+    this.bookmarks.disabled = !this.data.tracks[this.selected] || this.busy;
     this.seek.disabled = !available || duration <= 0;
     this.seek.max = String(duration);
     this.seek.value = String(current);
@@ -295,7 +365,7 @@ export class ScoreAudioPanel {
     return index;
   }
 
-  private async edit(update: (tracks: ScoreTrack[]) => number): Promise<void> {
+  private async edit(update: (tracks: ScoreTrack[]) => number, keepPlayback = false): Promise<void> {
     if (this.disposed || this.busy || !this.editable) return;
     this.busy = true;
     this.render();
@@ -330,8 +400,13 @@ export class ScoreAudioPanel {
     finally {
       this.busy = false;
       if (!this.disposed) {
-        this.render();
-        this.select(selected >= 0 && selected < this.data.tracks.length ? selected : (this.data.tracks.length ? 0 : -1));
+        const next = selected >= 0 && selected < this.data.tracks.length ? selected : (this.data.tracks.length ? 0 : -1);
+        if (keepPlayback) {
+          if (!error) this.selected = next;
+          this.render();
+        } else {
+          this.select(next);
+        }
         if (error) this.status.setText(`Could not save audio links: ${messageOf(error)}`);
       }
     }

@@ -101,7 +101,9 @@ BetterScore is free software licensed under the [GNU General Public License v3.0
 Click the **Practice audio** note icon in the toolbar and choose **Add track** from the track title menu to link an existing
 vault file. Start with MP3, name each track as needed, and use the player to
 seek or change speed. Unlinking does not delete audio. Playback stops when
-the score is closed or switched.
+the score is closed or switched. Use the bookmark icon to name the current
+playback position or jump to a saved marker. Markers are stored per track in
+the audio sidecar and do not trigger automatic page turns.
 
 The optional `<score>.pdf.betterscore-audio.json` sidecar stores relative
 paths, track labels, and a PDF fingerprint. Back up or sync it with the PDF and
