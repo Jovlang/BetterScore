@@ -10,6 +10,7 @@ import {
 } from "obsidian";
 import {AnnotationStore} from "./annotation-store";
 import {BetterScoreView, VIEW_TYPE_BETTERSCORE} from "./score-view";
+import {normalizeRecentScores} from "./recent-scores";
 import {ScoreSwitcherModal} from "./score-switcher";
 import {
   BetterScoreSettings,
@@ -36,6 +37,10 @@ export default class BetterScorePlugin extends Plugin {
 
   async onload(): Promise<void> {
     this.pluginSettings = normalizeSettings(await this.loadData());
+    this.registerEvent(this.app.workspace.on("file-open", file => {
+      if (!isPdf(file) || this.pluginSettings.recentScores[0] === file.path) return;
+      this.setRecentScores([file.path, ...this.pluginSettings.recentScores]);
+    }));
     const annotationStore = new AnnotationStore(this.app.vault);
     this.registerView(
       VIEW_TYPE_BETTERSCORE,
@@ -238,6 +243,9 @@ export default class BetterScorePlugin extends Plugin {
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
         if (!isPdf(file)) return;
+        if (this.pluginSettings.recentScores.includes(oldPath)) {
+          this.setRecentScores(this.pluginSettings.recentScores.map(path => path === oldPath ? file.path : path));
+        }
         void annotationStore.handlePdfRename(file, oldPath).then((result) => {
           if (result === "conflict") {
             new Notice(
@@ -296,15 +304,21 @@ export default class BetterScorePlugin extends Plugin {
     new Notice(`BetterScore could not save plugin data: ${messageOf(error)}`);
   }
 
+  private setRecentScores(history: readonly string[]): void {
+    this.pluginSettings = {...this.pluginSettings, recentScores: normalizeRecentScores(history)};
+    this.dataSaves.schedule();
+  }
+
   private openScoreSwitcher(): void {
     const hasPdfs = this.app.vault.getFiles().some((file) => isPdf(file));
     if (!hasPdfs) {
       new Notice("BetterScore: No PDF files found in this vault.");
       return;
     }
+    const recent = normalizeRecentScores([...this.app.workspace.getLastOpenFiles(), ...this.pluginSettings.recentScores]);
     new ScoreSwitcherModal(this.app, (file) => {
       void this.openScore(file);
-    }).open();
+    }, recent).open();
   }
 
   private async setEraserMode(mode: EraserMode): Promise<void> {

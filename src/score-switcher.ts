@@ -1,10 +1,12 @@
 import {App, FuzzyMatch, FuzzySuggestModal, TFile} from "obsidian";
+import {orderScores} from "./recent-scores";
 import {isPdfPath} from "./file-types";
 
 export class ScoreSwitcherModal extends FuzzySuggestModal<TFile> {
   constructor(
     app: App,
-    private readonly openScore: (file: TFile) => void
+    private readonly openScore: (file: TFile) => void,
+    private readonly recent: readonly string[]
   ) {
     super(app);
     this.setPlaceholder("Search PDF scores…");
@@ -16,9 +18,12 @@ export class ScoreSwitcherModal extends FuzzySuggestModal<TFile> {
   }
 
   getItems(): TFile[] {
-    return this.app.vault.getFiles()
-      .filter((file) => isPdfPath(file.path))
-      .sort((left, right) => left.path.localeCompare(right.path));
+    return orderScores(this.app.vault.getFiles().filter((file) => isPdfPath(file.path)), this.recent);
+  }
+
+  getSuggestions(query: string): FuzzyMatch<TFile>[] {
+    if (query.trim()) return super.getSuggestions(query);
+    return this.getItems().map(item => ({item, match: {score: 0, matches: []}}));
   }
 
   getItemText(file: TFile): string {

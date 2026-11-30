@@ -1,3 +1,4 @@
+import {normalizeRecentScores} from "./recent-scores";
 import type {AnnotationTool} from "./model";
 import {normalizeReadingPositions} from "./reading-position";
 import type {ReadingPosition} from "./reading-position";
@@ -19,6 +20,7 @@ export interface BetterScoreSettings {
   highMemoryDesktopCache: boolean;
   desktopCacheBudgetMb: number;
   readingPositions: ReadingPosition[];
+  recentScores: string[];
 }
 
 export const DEFAULT_SETTINGS: BetterScoreSettings = {
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: BetterScoreSettings = {
   fingerDrawingEnabled: false,
   highMemoryDesktopCache: false,
   desktopCacheBudgetMb: 1024,
+  recentScores: [],
   readingPositions: []
 };
 
@@ -81,7 +84,7 @@ export function getInkStyle(settings: BetterScoreSettings, tool: AnnotationTool)
 }
 
 export function normalizeSettings(value: unknown): BetterScoreSettings {
-  if (!isRecord(value)) return {...DEFAULT_SETTINGS, readingPositions: []};
+  if (!isRecord(value)) return {...DEFAULT_SETTINGS, readingPositions: [], recentScores: []};
   return {
     penColor: normalizeInkColor(value.penColor, "pen", DEFAULT_SETTINGS.penColor),
     penWidth: normalizeInkWidth(value.penWidth, DEFAULT_SETTINGS.penWidth, 0.0025, 0.012),
@@ -91,6 +94,7 @@ export function normalizeSettings(value: unknown): BetterScoreSettings {
     fingerDrawingEnabled: value.fingerDrawingEnabled === true,
     highMemoryDesktopCache: value.highMemoryDesktopCache === true,
     desktopCacheBudgetMb: normalizeDesktopCacheBudget(value.desktopCacheBudgetMb),
+    recentScores: normalizeRecentScores(value.recentScores),
     readingPositions: normalizeReadingPositions(value.readingPositions)
   };
 }
