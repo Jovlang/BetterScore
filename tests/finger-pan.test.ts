@@ -59,8 +59,11 @@ test("a flick coasts on both axes, slows down, and comes to rest", () => {
   step(60);
   assert.ok(viewport.scrollTop - previous > 0 && viewport.scrollTop - previous < first);
   for (let time = 76; time < 460; time += 16) step(time);
+  assert.equal(pending.size, 1);
+  for (let time = 460; time < 1100; time += 16) step(time);
   assert.equal(pending.size, 0);
-  assert.ok(viewport.scrollTop < 224);
+  const glide = viewport.scrollTop - 124;
+  assert.ok(glide > 200 && glide < 225, String(glide));
 });
 
 test("a pause, cancelled drag, or active annotation prevents coasting", () => {

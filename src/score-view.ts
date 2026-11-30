@@ -39,6 +39,7 @@ import {
 } from "./model";
 import {createSourceIdentity} from "./source-identity";
 import {ScoreAudioPanel} from "./score-audio-panel";
+import type {MarkerPlaybackPreference} from "./score-audio-panel";
 import {readExperimentalRasters} from "./experimental-4sb";
 import {
   EraserMode,
@@ -133,7 +134,8 @@ export class BetterScoreView extends FileView {
     private readonly getFingerDrawingEnabled: () => boolean,
     private readonly setFingerDrawingEnabled: (enabled: boolean) => Promise<void>,
     private readonly getPageCacheOptions: () => PageCacheOptions,
-    private readonly readingPositions: ReadingPositionPersistence
+    private readonly readingPositions: ReadingPositionPersistence,
+    private readonly markerPlayback: MarkerPlaybackPreference
   ) {
     super(leaf);
     this.navigation = true;
@@ -424,7 +426,7 @@ export class BetterScoreView extends FileView {
         this.renderedViewMode = initialState.viewMode;
         this.readingFingerprint = source.fingerprint;
         if (this.contentEl.contains(audioHost)) {
-          this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint);
+          this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint, this.markerPlayback);
           if (this.audioToggle) this.audioToggle.disabled = false;
         }
       }

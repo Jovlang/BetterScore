@@ -56,6 +56,11 @@ class MarkerManager extends Modal {
 
 const rates = [0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5];
 
+export interface MarkerPlaybackPreference {
+  get(): boolean;
+  set(enabled: boolean): void;
+}
+
 export class ScoreAudioPanel {
   private readonly panel: HTMLElement;
   private readonly trackTitle: HTMLButtonElement;
@@ -76,7 +81,9 @@ export class ScoreAudioPanel {
   private editable = false;
   private modal: Modal | null = null;
 
-  constructor(parent: HTMLElement, private readonly app: App, private readonly score: TFile, private readonly fingerprint: string) {
+  constructor(parent: HTMLElement, private readonly app: App, private readonly score: TFile, private readonly fingerprint: string,
+    private readonly markerPlayback: MarkerPlaybackPreference,
+  ) {
     this.scorePath = score.path;
     this.data = this.emptyDocument();
     this.panel = parent;
@@ -121,12 +128,7 @@ export class ScoreAudioPanel {
         this.player.pause();
         return;
       }
-      const path = this.player.src;
-      void this.player.play().catch(error => {
-        if (!this.disposed && this.player.src === path && error?.name !== "AbortError") {
-          this.status.setText("Could not start playback. Check the audio file and try again.");
-        }
-      });
+      this.startPlayback();
     };
     this.seek.oninput = () => {
       if (!this.seek.disabled) this.player.currentTime = Number(this.seek.value);
@@ -170,6 +172,16 @@ export class ScoreAudioPanel {
     menu.showAtPosition({x: rect.left, y: rect.bottom}, this.trackTitle.ownerDocument);
   }
 
+  private startPlayback(): void {
+    if (this.disposed || !this.player.hasAttribute("src")) return;
+    const path = this.player.src;
+    void this.player.play().catch(error => {
+      if (!this.disposed && this.player.src === path && error?.name !== "AbortError") {
+        this.status.setText("Could not start playback. Check the audio file and try again.");
+      }
+    });
+  }
+
   private showMarkers(): void {
     const track = this.data.tracks[this.selected];
     if (!track) return;
@@ -180,15 +192,16 @@ export class ScoreAudioPanel {
         .setDisabled(this.seek.disabled || marker.seconds > this.player.duration).onClick(() => {
           if (this.data.tracks[this.selected]?.path !== track.path || this.seek.disabled) return;
           this.player.currentTime = Math.min(marker.seconds, this.player.duration);
+          if (this.markerPlayback.get() && this.player.paused) this.startPlayback();
           this.updateTransport();
         }));
     }
     if (markers.length) menu.addSeparator();
-    menu.addItem(item => item.setTitle("Mark " + formatTime(this.player.currentTime)).setIcon("bookmark-plus")
+    const markTime = this.player.currentTime;
+    menu.addItem(item => item.setTitle("Mark " + formatTime(markTime)).setIcon("bookmark-plus")
       .setDisabled(!this.editable || this.busy || this.seek.disabled || markers.length >= 100).onClick(() => {
-        const seconds = this.player.currentTime;
         const modal = new TrackNameModal(this.app, "", label => {
-          this.changeMarkers(track, current => [...current, {id: crypto.randomUUID(), label, seconds}]);
+          this.changeMarkers(track, current => [...current, {id: crypto.randomUUID(), label, seconds: markTime}]);
         }, "Name audio marker");
         this.modal = modal;
         modal.open();
@@ -203,6 +216,9 @@ export class ScoreAudioPanel {
           modal.open();
         }));
     }
+    menu.addSeparator();
+    menu.addItem(item => item.setTitle("Play when selecting a marker").setChecked(this.markerPlayback.get())
+      .onClick(() => this.markerPlayback.set(!this.markerPlayback.get())));
     const rect = this.bookmarks.getBoundingClientRect();
     menu.showAtPosition({x: rect.left, y: rect.bottom}, this.bookmarks.ownerDocument);
   }

@@ -71,3 +71,9 @@ test("high-memory desktop cache is opt-in with a bounded budget", () => {
   assert.equal(normalizeSettings({desktopCacheBudgetMb: 2048}).desktopCacheBudgetMb, 2048);
   assert.equal(normalizeSettings({desktopCacheBudgetMb: 4096}).desktopCacheBudgetMb, 1024);
 });
+
+test("starting playback from a marker is opt-in and persists", () => {
+  assert.equal(normalizeSettings(null).playOnAudioMarker, false);
+  assert.equal(normalizeSettings({playOnAudioMarker: "true"}).playOnAudioMarker, false);
+  assert.equal(normalizeSettings({playOnAudioMarker: true}).playOnAudioMarker, true);
+});

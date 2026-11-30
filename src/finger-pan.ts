@@ -1,7 +1,7 @@
 const RELEASE_WINDOW_MS = 80;
-const DECAY_MS = 100;
+const DECAY_MS = 230;
 const MIN_SPEED = 0.05;
-const MAX_SPEED = 1.8;
+const MAX_SPEED = 2.7;
 
 /** Scroll the viewport without letting the browser pan a Pencil contact. */
 export class FingerPan {

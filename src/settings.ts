@@ -17,6 +17,7 @@ export interface BetterScoreSettings {
   highlighterWidth: number;
   eraserMode: EraserMode;
   fingerDrawingEnabled: boolean;
+  playOnAudioMarker: boolean;
   highMemoryDesktopCache: boolean;
   desktopCacheBudgetMb: number;
   readingPositions: ReadingPosition[];
@@ -30,6 +31,7 @@ export const DEFAULT_SETTINGS: BetterScoreSettings = {
   highlighterWidth: 0.022,
   eraserMode: "stroke",
   fingerDrawingEnabled: false,
+  playOnAudioMarker: false,
   highMemoryDesktopCache: false,
   desktopCacheBudgetMb: 1024,
   recentScores: [],
@@ -92,6 +94,7 @@ export function normalizeSettings(value: unknown): BetterScoreSettings {
     highlighterWidth: normalizeInkWidth(value.highlighterWidth, DEFAULT_SETTINGS.highlighterWidth, 0.008, 0.08),
     eraserMode: value.eraserMode === "precision" ? "precision" : "stroke",
     fingerDrawingEnabled: value.fingerDrawingEnabled === true,
+    playOnAudioMarker: value.playOnAudioMarker === true,
     highMemoryDesktopCache: value.highMemoryDesktopCache === true,
     desktopCacheBudgetMb: normalizeDesktopCacheBudget(value.desktopCacheBudgetMb),
     recentScores: normalizeRecentScores(value.recentScores),

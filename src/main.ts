@@ -58,6 +58,13 @@ export default class BetterScorePlugin extends Plugin {
             restoreReadingPosition(this.pluginSettings.readingPositions, fingerprint, fallback),
           remember: (fingerprint, state) => this.rememberPosition(fingerprint, state),
           flush: () => this.flushPluginData()
+        },
+        {
+          get: () => this.pluginSettings.playOnAudioMarker,
+          set: (enabled) => {
+            this.pluginSettings = {...this.pluginSettings, playOnAudioMarker: enabled};
+            this.dataSaves.schedule();
+          }
         }
       )
     );
