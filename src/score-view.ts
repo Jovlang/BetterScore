@@ -38,6 +38,7 @@ import {
   createAnnotationDocument
 } from "./model";
 import {createSourceIdentity} from "./source-identity";
+import {ScoreAudioPanel} from "./score-audio-panel";
 import {readExperimentalRasters} from "./experimental-4sb";
 import {
   EraserMode,
@@ -102,6 +103,8 @@ export class BetterScoreView extends FileView {
   private readonly wakeLock = new PerformanceWakeLock(async () =>
     this.contentEl.ownerDocument.defaultView?.navigator.wakeLock?.request("screen")
   );
+  private audioToggle: HTMLButtonElement | null = null;
+  private audioPanel: ScoreAudioPanel | null = null;
   private toolbar: HTMLElement | null = null;
   private viewerBody: HTMLElement | null = null;
   private thumbnailPane: HTMLElement | null = null;
@@ -299,6 +302,8 @@ export class BetterScoreView extends FileView {
   }
 
   async onUnloadFile(file: TFile): Promise<void> {
+    this.audioPanel?.dispose();
+    this.audioPanel = null;
     this.exitPerformanceMode(false);
     this.finishAnnotation();
     this.readingFingerprint = null;
@@ -308,6 +313,8 @@ export class BetterScoreView extends FileView {
   }
 
   async onClose(): Promise<void> {
+    this.audioPanel?.dispose();
+    this.audioPanel = null;
     this.exitPerformanceMode(false);
     this.finishAnnotation();
     this.readingFingerprint = null;
@@ -316,6 +323,8 @@ export class BetterScoreView extends FileView {
   }
 
   private async openScore(file: TFile): Promise<void> {
+    this.audioPanel?.dispose();
+    this.audioPanel = null;
     this.clearWheelZoom();
     this.undoStack = [];
     this.redoStack = [];
@@ -336,6 +345,8 @@ export class BetterScoreView extends FileView {
     this.exitPerformanceButton.hidden = true;
     setIcon(this.exitPerformanceButton, "minimize");
     this.exitPerformanceButton.addEventListener("click", () => this.togglePerformanceMode());
+    const audioHost = this.contentEl.createDiv({cls: "betterscore-audio-host"});
+    audioHost.hidden = true;
     this.viewerBody = this.contentEl.createDiv({cls: "betterscore-viewer-body"});
     this.thumbnailPane = this.viewerBody.createDiv({cls: "betterscore-thumbnail-pane"});
     this.scoreContainer = this.viewerBody.createDiv({cls: "betterscore-pages"});
@@ -412,6 +423,10 @@ export class BetterScoreView extends FileView {
       if (await this.surfaceManager.setLayout(initialState)) {
         this.renderedViewMode = initialState.viewMode;
         this.readingFingerprint = source.fingerprint;
+        if (this.contentEl.contains(audioHost)) {
+          this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint);
+          if (this.audioToggle) this.audioToggle.disabled = false;
+        }
       }
     } catch (error) {
       this.thumbnailStrip?.dispose();
@@ -490,6 +505,14 @@ export class BetterScoreView extends FileView {
     this.exportButton = this.addActionButton("download", "Export flattened PDF", "", () => {
       this.exportFlattenedPdf();
     });
+    this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
+      const expanded = this.audioPanel?.toggle() ?? false;
+      this.audioToggle?.toggleClass("is-active", expanded);
+      this.audioToggle?.setAttribute("aria-expanded", String(expanded));
+    });
+    this.audioToggle?.addClass("betterscore-audio-toggle");
+    this.audioToggle?.setAttribute("aria-expanded", "false");
+    if (this.audioToggle) this.audioToggle.disabled = true;
     this.updateToolButtons();
     this.updateHistoryButtons();
     this.updateViewModeButtons();

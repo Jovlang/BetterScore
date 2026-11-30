@@ -94,3 +94,18 @@ The format is versioned and migrations are handled when sidecars are loaded. For
 ## License
 
 BetterScore is free software licensed under the [GNU General Public License v3.0 only](LICENSE).
+
+
+## Practice audio (experimental)
+
+Click the **Practice audio** note icon in the toolbar and choose **Add track** from the track title menu to link an existing
+vault file. Start with MP3, name each track as needed, and use the player to
+seek or change speed. Unlinking does not delete audio. Playback stops when
+the score is closed or switched.
+
+The optional `<score>.pdf.betterscore-audio.json` sidecar stores relative
+paths, track labels, and a PDF fingerprint. Back up or sync it with the PDF and
+audio files. Automatic relinking on moves is not yet supported: keep the
+sidecar next to its PDF and add an audio file's new location if its path changed.
+Playable formats and pitch-preserving speed depend on the device's media
+engine; iPad playback and BetterSync transfer have not been verified.
