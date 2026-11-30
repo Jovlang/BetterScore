@@ -3,7 +3,7 @@ import {scan4sb} from "../4SB reader prototype/reader";
 import type {RecordInfo} from "../4SB reader prototype/reader";
 import {createSourceIdentity} from "./source-identity";
 
-import {readPageMetadata, validateImportedText, validRotation} from "./4sb-page-metadata";
+import {readPageMetadata, validateImportedText, validRotation, validImportedCrop} from "./4sb-page-metadata";
 import type {ImportedPage} from "./4sb-page-metadata";
 
 const assetFolder = "_4sb-assets";
@@ -171,7 +171,7 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
     await vault.create(`${root}/Import report.md`, [
       "# Experimental 4SB import", "", `Archive: ${JSON.stringify(file.name)}`,
       `Records accounted for: ${records.length}`, "",
-      "Raster placement assumes the no-override reference fit. Supported text and fine page rotation are experimental. Custom crop/zoom, full text styling, and 4SE are not applied. Flattened export omits imported 4SB layers and rotations.",
+      "Raster placement, supported text, fine page rotation and proportional portrait crop rectangles are experimental. Other crop/layout overrides, full text styling and 4SE are not applied. Flattened export omits these adjustments and imported layers.",
       "", ...metadataReport, "", ...records.map(row => `- #${row.ordinal} ${JSON.stringify(row.name)} → ${row.destination}. ${row.association ?? "Original PDF preserved."}`),
     ].join("\n"));
     await vault.trash(marker, false);
@@ -216,6 +216,8 @@ export async function readExperimentalRasters(
       if (!/^[1-9]\d*$/.test(key) || page > pageCount || !raw || typeof raw !== "object") { skipped++; continue; }
       const candidate = raw as ImportedPage;
       const entry: ImportedPage = {};
+      if (validImportedCrop(candidate.crop)) entry.crop = candidate.crop;
+      else if (candidate.crop !== undefined) skipped++;
       if (validRotation(candidate.rotation)) entry.rotation = candidate.rotation;
       else if (candidate.rotation !== undefined) skipped++;
       if (Array.isArray(candidate.text)) {

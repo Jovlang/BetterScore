@@ -10,7 +10,15 @@ export interface ImportedText {
   bold: boolean;
 }
 
+export interface ImportedCrop {
+  x: number; // crop origin in nominal forScore canvas points
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface ImportedPage {
+  crop?: ImportedCrop;
   rotation?: number; // clockwise radians relative to the PDF's intrinsic orientation
   text?: ImportedText[];
 }
@@ -130,6 +138,25 @@ export function validRotation(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 2 * Math.PI;
 }
 
+export function validImportedCrop(value: unknown): value is ImportedCrop {
+  if (!value || typeof value !== "object") return false;
+  const {x, y, width, height} = value as ImportedCrop;
+  return [x, y, width, height].every(Number.isFinite) &&
+    Math.abs(x) <= 768 && Math.abs(y) <= 1004 &&
+    width >= 192 && width <= 768 && height >= 251 && height <= 1004 &&
+    Math.abs(width / 768 - height / 1004) < 0.01;
+}
+
+export function parseImportedCrop(value: string | undefined): ImportedCrop | undefined {
+  if (!value || value.length > 256) return;
+  const bounds = /^\{\{([^,{}]+),\s*([^,{}]+)\},\s*\{([^,{}]+),\s*([^,{}]+)\}\}$/.exec(value);
+  if (!bounds) return;
+  const n = bounds.slice(1).map(s => /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(s.trim()) ? Number(s) : NaN);
+  const [x, y, width, height] = n;
+  const crop = {x, y, width, height};
+  if (validImportedCrop(crop)) return crop;
+}
+
 export function readPageMetadata(buffer: ArrayBuffer) {
   const plist = new PagePlist(buffer);
   const scores = new Map<string, Map<number, ImportedPage>>();
@@ -137,7 +164,7 @@ export function readPageMetadata(buffer: ArrayBuffer) {
   let textCount = 0;
   let skipped = 0;
   for (const [key, ref] of plist.dict(plist.root)) {
-    const match = /^(.+\.pdf)\|(\d+)\|(rotation|textAnnotations)$/i.exec(key);
+    const match = /^(.+\.pdf)\|(\d+)\|(rotation|textAnnotations|rect)$/i.exec(key);
     if (!match) continue;
     const [, path, suffix, kind] = match;
     const page = Number(suffix);
@@ -146,7 +173,11 @@ export function readPageMetadata(buffer: ArrayBuffer) {
     seen.add(key);
     const pages = scores.get(path!) ?? new Map<number, ImportedPage>();
     const result = pages.get(page) ?? {};
-    if (kind === "rotation") {
+    if (kind === "rect") {
+      const crop = parseImportedCrop(plist.string(ref));
+      if (crop) result.crop = crop;
+      else skipped++;
+    } else if (kind === "rotation") {
       const angle = plist.number(ref);
       if (validRotation(angle)) result.rotation = angle;
       else skipped++;
@@ -174,7 +205,7 @@ export function readPageMetadata(buffer: ArrayBuffer) {
       }
       if (text.length) result.text = text;
     }
-    if (result.rotation !== undefined || result.text) {
+    if (result.rotation !== undefined || result.text || result.crop) {
       pages.set(page, result);
       scores.set(path!, pages);
     }

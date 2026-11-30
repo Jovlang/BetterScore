@@ -1,3 +1,4 @@
+import {referenceCropTransform} from "../src/raster-placement";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { referencePageRect, referenceRasterPlacement } from "../src/raster-placement.ts";
@@ -37,4 +38,21 @@ test("delegates shifted and rotated page placement to the reference viewport inv
 
 test("rejects unusable dimensions", () => {
   assert.throws(() => referencePageRect(0, 3572, 612, 792), /positive finite/);
+});
+
+test("crop transform reproduces reference portrait scale and origin with rotation", () => {
+  // Redistributable numeric geometry only. The annotation canvas spans the
+  // 1535px reference at y=48. PDF page fits its height before the override.
+  const width = 1535 / 768 * 1004 * 595.276 / 841.89;
+  const height = 1535 / 768 * 1004;
+  const {x, y, scale} = referenceCropTransform(width, height, {x: -1.8288, y: -2.0030, width: 760.1633});
+  const angle = 0.0296706;
+  const originX = (1535 - width) / 2 + width / 2 + x -
+    scale * (width * Math.cos(angle) - height * Math.sin(angle)) / 2;
+  const originY = 48 + height / 2 + y -
+    scale * (width * Math.sin(angle) + height * Math.cos(angle)) / 2;
+  assert.ok(Math.abs(originX - 91.6) < 3, String(originX));
+  assert.ok(Math.abs(originY - 29.2) < 3, String(originY));
+  assert.ok(Math.abs(height / 841.89 * scale - 2.413) < 0.01);
+  assert.deepEqual(referenceCropTransform(width, height, {x: 0, y: 0, width: 768}), {scale: 1, x: 0, y: 0});
 });

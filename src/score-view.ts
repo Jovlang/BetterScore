@@ -554,7 +554,7 @@ export class BetterScoreView extends FileView {
     if (this.exportButton) this.exportButton.disabled = true;
     const sourceFile = this.file;
     if (this.app.vault.getAbstractFileByPath(sourceFile.path + ".4sb-raster.json")) {
-      new Notice("Imported 4SB layers and page rotations are not included in flattened exports.");
+      new Notice("Imported 4SB layers and page adjustments are not included in flattened exports.");
     }
     try {
       await this.flushSave();

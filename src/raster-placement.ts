@@ -44,3 +44,19 @@ export function referenceRasterPlacement(
   };
   return { origin: pdf(0, 0), right: pdf(canvasWidth, 0), bottom: pdf(0, canvasHeight) };
 }
+
+/** Crop is expressed in the annotation canvas, not PDF points. Keep the ink
+ * stationary and adjust the PDF underneath, including on height-fit pages. */
+export function referenceCropTransform(
+  pageWidth: number, pageHeight: number, crop: {x: number; y: number; width: number},
+) {
+  const canvasWidth = 768;
+  const fitted = referencePageRect(canvasWidth, 1004, pageWidth, pageHeight);
+  const scale = canvasWidth / crop.width;
+  const units = pageWidth / fitted.width;
+  return {
+    scale,
+    x: -crop.x * scale * units + (scale - 1) * pageWidth / 2,
+    y: -crop.y * scale * units + (scale - 1) * pageHeight / 2,
+  };
+}

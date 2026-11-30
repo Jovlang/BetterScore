@@ -1,6 +1,6 @@
 import type {PdfPage, PdfRenderTask, PdfViewport} from "./pdf-types";
 import type {StrokePoint} from "./model";
-import {referenceRasterPlacement} from "./raster-placement";
+import {referenceCropTransform, referenceRasterPlacement} from "./raster-placement";
 import type {PdfRasterPlacement} from "./raster-placement";
 
 import type {ImportedPage} from "./4sb-page-metadata";
@@ -195,7 +195,14 @@ export class PageSurface {
       const canvas = this.element.ownerDocument.createElement("canvas");
       canvas.className = "betterscore-pdf-canvas";
       // Apply fine rotation to the PDF, beneath screen-oriented annotation layers.
-      if (this.importedPage?.rotation) canvas.style.transform = "rotate(" + this.importedPage.rotation + "rad)";
+      const rotation = this.importedPage?.rotation ?? 0;
+      const crop = this.importedPage?.crop;
+      if (crop) {
+        const {x, y, scale} = referenceCropTransform(geometry.cssViewport.width, geometry.cssViewport.height, crop);
+        canvas.style.transform = `translate(${x}px, ${y}px) scale(${scale}) rotate(${rotation}rad)`;
+      } else if (rotation) {
+        canvas.style.transform = "rotate(" + rotation + "rad)";
+      }
       canvas.width = Math.ceil(geometry.renderViewport.width);
       canvas.height = Math.ceil(geometry.renderViewport.height);
       canvas.style.width = `${geometry.cssViewport.width}px`;
