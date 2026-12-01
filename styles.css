@@ -422,3 +422,76 @@
   font-size: var(--font-ui-small);
   padding: 3px 5px;
 }
+
+/* Native score library sidebar tab */
+.betterscore-library {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 0;
+}
+
+.betterscore-library-search {
+  margin: var(--size-4-2) var(--size-4-3);
+}
+
+.betterscore-library-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--size-4-2) var(--size-4-2);
+}
+
+.betterscore-library-row.tree-item-self {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  gap: var(--size-4-2);
+  padding: var(--size-4-1) var(--size-4-2);
+  background: transparent;
+  box-shadow: none;
+  text-align: start;
+  color: var(--nav-item-color);
+  font-weight: var(--nav-item-weight);
+}
+
+.betterscore-library-row.tree-item-self:hover,
+.betterscore-library-row.tree-item-self:focus-visible {
+  background-color: var(--nav-item-background-hover);
+  color: var(--nav-item-color-hover);
+}
+
+.betterscore-library-label {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.betterscore-library-title {
+  color: var(--text-normal);
+}
+
+.betterscore-library-title,
+.betterscore-library-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.betterscore-library-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.betterscore-library-path,
+.betterscore-library-empty {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.betterscore-library-empty {
+  padding: var(--size-4-2);
+}

@@ -23,6 +23,7 @@ The original PDF is never modified. BetterScore stores normalized annotation str
 - Compact tuple-based sidecars with live sample filtering and stroke simplification
 - PDF fingerprints and automatic sidecar moves when source PDFs are renamed
 - A fuzzy BetterScore quick switcher containing every PDF in the vault
+- A native left sidebar tab for browsing and filtering vault PDFs by title or folder. Reopen it with **BetterScore: Show score library**.
 - Shared continuous/single/spread viewer state and a mode-aware navigation controller
 - Pure, DOM-independent spread pairing and transition functions
 - Central Pencil, finger, and mouse input routing policy

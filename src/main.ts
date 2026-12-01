@@ -12,6 +12,7 @@ import {AnnotationStore} from "./annotation-store";
 import {BetterScoreView, VIEW_TYPE_BETTERSCORE} from "./score-view";
 import {normalizeRecentScores} from "./recent-scores";
 import {ScoreSwitcherModal} from "./score-switcher";
+import {ScoreLibraryView, VIEW_TYPE_SCORE_LIBRARY} from "./score-library";
 import {
   BetterScoreSettings,
   DESKTOP_CACHE_BUDGETS_MB,
@@ -28,6 +29,8 @@ import type {ViewerState, ViewMode} from "./viewer-layout";
 import {Experimental4sbModal} from "./experimental-4sb";
 
 export default class BetterScorePlugin extends Plugin {
+  private unloading = false;
+  private libraryOpening?: Promise<WorkspaceLeaf | null>;
   private pluginSettings: BetterScoreSettings = normalizeSettings(null);
   private readonly dataSaves = new SaveCoordinator(
     () => this.saveData(this.pluginSettings),
@@ -68,6 +71,17 @@ export default class BetterScorePlugin extends Plugin {
         }
       )
     );
+    this.registerView(VIEW_TYPE_SCORE_LIBRARY, leaf => new ScoreLibraryView(leaf, file => {
+      void this.openLibraryScore(file).catch(error => {
+        new Notice(`BetterScore could not open the score: ${messageOf(error)}`);
+      });
+    }));
+    this.app.workspace.onLayoutReady(() => this.showScoreLibrary(false));
+    this.addCommand({
+      id: "show-score-library",
+      name: "Show score library",
+      callback: () => this.showScoreLibrary(true)
+    });
     this.addSettingTab(new BetterScoreSettingTab(this.app, this));
     if (!Platform.isMobile) this.addCommand({
       id: "import-4sb-experimental",
@@ -267,6 +281,8 @@ export default class BetterScorePlugin extends Plugin {
   }
 
   onunload(): void {
+    this.unloading = true;
+    this.app.workspace.detachLeavesOfType(VIEW_TYPE_SCORE_LIBRARY);
     for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)) {
       if (view instanceof BetterScoreView) view.exitPerformanceMode();
     }
@@ -381,6 +397,49 @@ export default class BetterScorePlugin extends Plugin {
     if (!view) return false;
     if (!checking) action(view);
     return true;
+  }
+
+  private showScoreLibrary(reveal: boolean): void {
+    if (this.unloading) return;
+    void this.ensureScoreLibrary().then(async leaf => {
+      if (leaf && reveal && !this.unloading) await this.app.workspace.revealLeaf(leaf);
+    }).catch(error => {
+      new Notice(`BetterScore could not open the score library: ${messageOf(error)}`);
+    });
+  }
+
+  private ensureScoreLibrary(): Promise<WorkspaceLeaf | null> {
+    if (this.libraryOpening) return this.libraryOpening;
+    const workspace = this.app.workspace;
+    const existing = workspace.getLeavesOfType(VIEW_TYPE_SCORE_LIBRARY)[0];
+    if (existing) return Promise.resolve(existing);
+    const leaf = workspace.getLeftLeaf(false);
+    if (!leaf) return Promise.resolve(null);
+    this.libraryOpening = leaf.setViewState({type: VIEW_TYPE_SCORE_LIBRARY, active: false})
+      .then(() => {
+        if (!this.unloading) return leaf;
+        leaf.detach();
+        return null;
+      })
+      .finally(() => { this.libraryOpening = undefined; });
+    return this.libraryOpening;
+  }
+
+  private async openLibraryScore(file: TFile): Promise<void> {
+    const workspace = this.app.workspace;
+    const current = workspace.getMostRecentLeaf(workspace.rootSplit);
+    const existing = workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)
+      .find(leaf => leaf.getViewState().state?.file === file.path);
+    if (existing) {
+      await workspace.revealLeaf(existing);
+      workspace.setActiveLeaf(existing, {focus: true});
+      return;
+    }
+    const state = current?.getViewState();
+    const target = current && (state?.type === "empty" || (state?.type === VIEW_TYPE_BETTERSCORE && !state.pinned))
+      ? current
+      : workspace.getLeaf("tab");
+    await this.openScore(file, target);
   }
 
   private async openScore(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {
