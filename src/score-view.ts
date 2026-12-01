@@ -4,6 +4,7 @@ import {
   Menu,
   Modal,
   Notice,
+  Setting,
   TFile,
   WorkspaceLeaf,
   loadPdfJs,
@@ -32,6 +33,7 @@ import {
   AnnotationDocument,
   AnnotationTool,
   PageAnnotations,
+  ScoreBookmark,
   SourceFingerprintMismatchError,
   Stroke,
   StrokePoint,
@@ -104,6 +106,7 @@ export class BetterScoreView extends FileView {
   private readonly wakeLock = new PerformanceWakeLock(async () =>
     this.contentEl.ownerDocument.defaultView?.navigator.wakeLock?.request("screen")
   );
+  private bookmarkButton: HTMLButtonElement | null = null;
   private audioToggle: HTMLButtonElement | null = null;
   private audioPanel: ScoreAudioPanel | null = null;
   private toolbar: HTMLElement | null = null;
@@ -425,6 +428,7 @@ export class BetterScoreView extends FileView {
       if (await this.surfaceManager.setLayout(initialState)) {
         this.renderedViewMode = initialState.viewMode;
         this.readingFingerprint = source.fingerprint;
+        if (this.bookmarkButton) this.bookmarkButton.disabled = false;
         if (this.contentEl.contains(audioHost)) {
           this.audioPanel = new ScoreAudioPanel(audioHost, this.app, file, source.fingerprint, this.markerPlayback);
           if (this.audioToggle) this.audioToggle.disabled = false;
@@ -507,6 +511,8 @@ export class BetterScoreView extends FileView {
     this.exportButton = this.addActionButton("download", "Export flattened PDF", "", () => {
       this.exportFlattenedPdf();
     });
+    this.bookmarkButton = this.addActionButton("bookmark", "Score bookmarks", "", () => this.openBookmarks());
+    if (this.bookmarkButton) this.bookmarkButton.disabled = true;
     this.audioToggle = this.addActionButton("music", "Practice audio", "", () => {
       const expanded = this.audioPanel?.toggle() ?? false;
       this.audioToggle?.toggleClass("is-active", expanded);
@@ -520,6 +526,27 @@ export class BetterScoreView extends FileView {
     this.updateViewModeButtons();
     this.updateFingerDrawingButton();
     this.updateZoomButton();
+  }
+
+  private openBookmarks(): void {
+    const navigation = this.navigationController;
+    const document = this.annotations;
+    const file = this.file;
+    if (!navigation || !file || !this.pdf) return;
+    const page = navigation.getState().currentPage;
+    const pageCount = this.pdf.numPages;
+    const isCurrent = () => this.file === file && this.annotations === document &&
+      this.navigationController === navigation;
+    new ScoreBookmarksModal(
+      this.app, document.bookmarks, page, pageCount, this.annotationsWritable,
+      (target) => { if (isCurrent()) this.goToPage(target); },
+      (bookmarks) => {
+        if (!isCurrent() || !this.annotationsWritable) return false;
+        document.bookmarks = bookmarks;
+        this.scheduleSave();
+        return true;
+      }
+    ).open();
   }
 
   private updateFingerDrawingButton(): void {
@@ -1176,6 +1203,82 @@ export class BetterScoreView extends FileView {
     await this.pdf.destroy();
     this.pdf = null;
     this.navigationController = null;
+  }
+}
+
+class ScoreBookmarksModal extends Modal {
+  constructor(
+    app: App,
+    private bookmarks: ScoreBookmark[],
+    private readonly page: number,
+    private readonly pageCount: number,
+    private readonly writable: boolean,
+    private readonly onJump: (page: number) => void,
+    private readonly onChange: (bookmarks: ScoreBookmark[]) => boolean
+  ) {
+    super(app);
+  }
+
+  onOpen(): void {
+    this.setTitle("Score bookmarks");
+    this.render();
+  }
+
+  private render(): void {
+    this.contentEl.empty();
+    if (this.writable) {
+      const form = this.contentEl.createEl("form");
+      new Setting(form).setName(`Bookmark page ${this.page}`)
+        .addText((text) => {
+          text.setPlaceholder("e.g. Rehearsal B");
+          text.inputEl.setAttribute("aria-label", "Bookmark name");
+          text.inputEl.required = true;
+          text.inputEl.name = "label";
+        })
+        .addButton((button) => {
+          button.setButtonText("Add").setCta();
+          button.buttonEl.type = "submit";
+        });
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const label = form.querySelector("input")?.value.trim();
+        if (!label) return;
+        this.change([...this.bookmarks, {id: crypto.randomUUID(), label, page: this.page}]);
+      });
+    } else {
+      this.contentEl.createEl("p", {text: "The annotation sidecar is unavailable for editing."});
+    }
+
+    if (!this.bookmarks.length) {
+      this.contentEl.createEl("p", {text: "No bookmarks for this score."});
+      return;
+    }
+    for (const bookmark of [...this.bookmarks].sort((a, b) => a.page - b.page)) {
+      const row = new Setting(this.contentEl).setName(bookmark.label).setDesc(`Page ${bookmark.page}`);
+      row.addButton((button) => button.setButtonText("Go to page")
+        .setDisabled(bookmark.page > this.pageCount)
+        .onClick(() => {
+          this.close();
+          this.onJump(bookmark.page);
+        }));
+      if (this.writable) {
+        row.addExtraButton((button) => button.setIcon("trash-2").setTooltip(`Remove ${bookmark.label}`)
+          .onClick(() => this.change(this.bookmarks.filter((entry) => entry.id !== bookmark.id))));
+      }
+    }
+  }
+
+  private change(bookmarks: ScoreBookmark[]): void {
+    if (!this.onChange(bookmarks)) {
+      this.close();
+      return;
+    }
+    this.bookmarks = bookmarks;
+    this.render();
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
   }
 }
 

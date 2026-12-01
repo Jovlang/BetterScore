@@ -1,6 +1,7 @@
 import {simplifyStrokePoints} from "./simplify";
 
-export const SIDECAR_VERSION = 6 as const;
+const VERSION_WITHOUT_BOOKMARKS = 6 as const;
+export const SIDECAR_VERSION = 7 as const;
 
 export type AnnotationTool = "pen" | "highlighter";
 
@@ -45,7 +46,15 @@ export interface SourceIdentity {
   size: number;
 }
 
+export interface ScoreBookmark {
+  id: string;
+  label: string;
+  /** One-based PDF page number. */
+  page: number;
+}
+
 export interface AnnotationDocument {
+  bookmarks: ScoreBookmark[];
   version: typeof SIDECAR_VERSION;
   source: SourceIdentity;
   settings: {
@@ -76,7 +85,8 @@ export function createAnnotationDocument(source: SourceIdentity): AnnotationDocu
     source,
     settings: {spreadOffset: 0},
     updatedAt: new Date(0).toISOString(),
-    pages: {}
+    pages: {},
+    bookmarks: []
   };
 }
 
@@ -92,6 +102,7 @@ export function parseAnnotationDocument(
       value.version !== 3 &&
       value.version !== 4 &&
       value.version !== 5 &&
+      value.version !== VERSION_WITHOUT_BOOKMARKS &&
       value.version !== SIDECAR_VERSION)
   ) {
     throw new Error("Unsupported BetterScore annotation format");
@@ -123,7 +134,8 @@ export function parseAnnotationDocument(
     source,
     settings,
     updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : new Date(0).toISOString(),
-    pages
+    pages,
+    bookmarks: parseBookmarks(value.bookmarks)
   };
 }
 
@@ -171,12 +183,29 @@ export function serializeAnnotationDocument(
     ])
   );
   return JSON.stringify({
-    version: SIDECAR_VERSION,
+    // Older clients can still edit scores that do not have bookmarks.
+    version: document.bookmarks.length ? SIDECAR_VERSION : VERSION_WITHOUT_BOOKMARKS,
+    ...(document.bookmarks.length ? {bookmarks: document.bookmarks} : {}),
     source: document.source,
     settings: document.settings,
     updatedAt,
     pages
   });
+}
+
+function parseBookmarks(value: unknown): ScoreBookmark[] {
+  if (!Array.isArray(value)) return [];
+  const bookmarks: ScoreBookmark[] = [];
+  const ids = new Set<string>();
+  for (const entry of value) {
+    if (!isRecord(entry) ||
+        typeof entry.id !== "string" || !entry.id.trim() || ids.has(entry.id) ||
+        typeof entry.label !== "string" || !entry.label.trim() ||
+        typeof entry.page !== "number" || !Number.isSafeInteger(entry.page) || entry.page < 1) continue;
+    ids.add(entry.id);
+    bookmarks.push({id: entry.id, label: entry.label.trim(), page: entry.page});
+  }
+  return bookmarks;
 }
 
 function parseDocumentSettings(value: unknown): AnnotationDocument["settings"] {

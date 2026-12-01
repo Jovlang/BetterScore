@@ -27,6 +27,7 @@ The original PDF is never modified. BetterScore stores normalized annotation str
 - Shared continuous/single/spread viewer state and a mode-aware navigation controller
 - Pure, DOM-independent spread pairing and transition functions
 - Central Pencil, finger, and mouse input routing policy
+- Named page bookmarks per score: add the current page, jump to saved pages, and remove bookmarks from **Score bookmarks** in the toolbar
 - Automatically restores the last page and view mode (stored in plugin data, not the annotation sidecar)
 - Persistent finger-drawing toggle for touch annotation on iPad
 - Page navigation from arrow keys, Page Up/Down, Home/End, and command-palette actions
@@ -79,7 +80,7 @@ On desktops with ample RAM, enable **Settings → BetterScore → High-memory de
 
 For a PDF named `Requiem.pdf`, BetterScore creates `Requiem.betterscore.json`. Coordinates and widths are normalized to the PDF page so annotations remain aligned at different display sizes.
 
-The format is versioned and migrations are handled when sidecars are loaded. Format v5 identifies the source PDF using its size and a replacement fingerprint derived from its first and last 64 KiB. This is an efficient accidental-replacement check, not a full-file content hash. Format v6 stores the score's spread-pairing offset while keeping the current page out of the portable document. A matching fingerprint allows moved files to self-heal their stored path; mismatched content is never allowed to overwrite an existing sidecar silently.
+The format is versioned and migrations are handled when sidecars are loaded. Format v5 identifies the source PDF using its size and a replacement fingerprint derived from its first and last 64 KiB. This is an efficient accidental-replacement check, not a full-file content hash. Format v6 stores the score's spread-pairing offset while keeping the current page out of the portable document. Format v7 stores named page bookmarks in the same sidecar. Scores without bookmarks are still written as v6; update BetterScore on all devices before editing scores with bookmarks. A matching fingerprint allows moved files to self-heal their stored path; mismatched content is never allowed to overwrite an existing sidecar silently.
 
 ## Roadmap
 
