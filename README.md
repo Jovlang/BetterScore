@@ -43,7 +43,9 @@ Open **Practice audio** from the music note in the score toolbar. Choose **Add t
 
 The player can play, pause, seek, and change speed from 50% to 150% using presets. Playback stops when you close the score or open a different score in the same tab. Open **Audio markers** to name the current playback position, jump to a marker on the selected track, or remove a marker through **Manage markers…**. Markers control audio position independently of score pages. Enable **Play when selecting a marker** to start playback from the selected time.
 
-For `Requiem.pdf`, the optional `Requiem.pdf.betterscore-audio.json` sidecar stores track labels, relative file paths, time markers, and the PDF fingerprint. Sync or back up the sidecar with the PDF and audio files. If you move a score, move the audio sidecar with it. If a relative track path changes, add the track at its new location and unlink the old entry. MP3 is a starting point. Format support and pitch preservation depend on the device’s media engine. iPad playback and BetterSync transfer are still unverified.
+iPad audio playback and BetterSync transfers have been verified. With variable-bitrate (VBR) MP3s, jumping to an audio marker can land at a different time than the one saved. Format support and pitch preservation depend on the device’s media engine.
+
+For `Requiem.pdf`, the optional `Requiem.pdf.betterscore-audio.json` sidecar stores track labels, relative file paths, time markers, and the PDF fingerprint. Sync or back up the sidecar with the PDF and audio files. If you move a score, move the audio sidecar with it. If a relative track path changes, add the track at its new location and unlink the old entry.
 
 ## Import a forScore archive (experimental, desktop)
 
