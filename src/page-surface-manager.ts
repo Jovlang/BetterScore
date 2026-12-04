@@ -273,14 +273,12 @@ export class PageSurfaceManager {
       preview: (scale) => {
         const ratio = clampZoom(startZoom * scale) / startZoom;
         for (const {slot, x, y} of visible) {
-          slot.style.transformOrigin = `${x}px ${y}px`;
-          slot.style.transform = `scale(${ratio})`;
+          slot.setCssStyles({transformOrigin: `${x}px ${y}px`, transform: `scale(${ratio})`});
         }
       },
       finish: (scale) => {
         for (const {slot} of visible) {
-          slot.style.transform = "";
-          slot.style.transformOrigin = "";
+          slot.setCssStyles({transform: "", transformOrigin: ""});
         }
         if (scale !== null && revision === this.layoutRevision) {
           commit(clampZoom(startZoom * scale), anchor);

@@ -128,7 +128,11 @@ for (const viewMode of ["continuous", "single", "spread"] as const) {
       });
       assert.ok(pinch);
       pinch.preview(1.5);
+      assert.equal(slot.style.transform, "scale(1.5)");
+      assert.equal(slot.style.transformOrigin, "100px 100px");
       pinch.finish(1.5);
+      assert.equal(slot.style.transform, "");
+      assert.equal(slot.style.transformOrigin, "");
       await flush();
       assert.equal(pending.length, viewMode === "spread" ? 2 : 1);
       assert.equal(slot.children[0], bitmap);
@@ -200,6 +204,10 @@ class FakeElement {
   getContext() { return {scale: () => undefined}; }
 
   createEl(): FakeElement { return this.createDiv(); }
+
+  setCssStyles(styles: Partial<CSSStyleDeclaration>): void {
+    Object.assign(this.style, styles);
+  }
 
   appendChild(child: FakeElement): void {
     child.remove();

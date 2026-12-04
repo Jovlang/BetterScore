@@ -282,7 +282,6 @@ export default class BetterScorePlugin extends Plugin {
 
   onunload(): void {
     this.unloading = true;
-    this.app.workspace.detachLeavesOfType(VIEW_TYPE_SCORE_LIBRARY);
     for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)) {
       if (view instanceof BetterScoreView) view.exitPerformanceMode();
     }
@@ -416,11 +415,7 @@ export default class BetterScorePlugin extends Plugin {
     const leaf = workspace.getLeftLeaf(false);
     if (!leaf) return Promise.resolve(null);
     this.libraryOpening = leaf.setViewState({type: VIEW_TYPE_SCORE_LIBRARY, active: false})
-      .then(() => {
-        if (!this.unloading) return leaf;
-        leaf.detach();
-        return null;
-      })
+      .then(() => this.unloading ? null : leaf)
       .finally(() => { this.libraryOpening = undefined; });
     return this.libraryOpening;
   }
