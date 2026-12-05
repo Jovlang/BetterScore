@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, {after, before} from "node:test";
 import {PageSurfaceManager} from "../src/page-surface-manager";
 import type {PdfDocument, PdfPage} from "../src/pdf-types";
+
+const originalCreateFragment = Object.getOwnPropertyDescriptor(globalThis, "createFragment");
+
+before(() => {
+  Object.defineProperty(globalThis, "createFragment", {
+    configurable: true,
+    value: () => new FakeElement()
+  });
+});
+
+after(() => restoreGlobal("createFragment", originalCreateFragment));
 
 test("continuous cold-open only requests the active page before becoming ready", async () => {
   const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
@@ -199,7 +210,7 @@ class FakeElement {
   scrollLeft = 0;
   width = 0;
   height = 0;
-  readonly ownerDocument = {createDocumentFragment: () => new FakeElement()};
+  readonly ownerDocument = {adoptNode: (node: FakeElement) => node};
 
   getContext() { return {scale: () => undefined}; }
 

@@ -62,7 +62,7 @@ export class PageSurface {
     this.sizeCanvases();
     const rasterUrl = this.pointerHandlers.rasterUrl?.(pageNumber);
     if (rasterUrl) {
-      const img = this.element.ownerDocument.createDocumentFragment().createEl("img");
+      const img = this.createDetachedFragment().createEl("img");
       img.onload = () => this.positionRaster();
       img.onerror = () => this.pointerHandlers.onRasterError?.(pageNumber);
       this.raster = img;
@@ -107,9 +107,14 @@ export class PageSurface {
     this.positionRaster();
   }
 
+  private createDetachedFragment(): DocumentFragment {
+    // Keep off-DOM elements in the page's document, even in a pop-out window.
+    return this.element.ownerDocument.adoptNode(createFragment());
+  }
+
   private mountImportedText(): void {
     if (!this.importedPage?.text?.length) return;
-    const layer = this.element.ownerDocument.createDocumentFragment().createDiv();
+    const layer = this.createDetachedFragment().createDiv();
     Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
     for (const item of this.importedPage.text) {
       const text = layer.createDiv({text: item.text});
@@ -150,7 +155,7 @@ export class PageSurface {
     const [bx = x, by = y] = forward(...bottom);
     // Draw intrinsic PNG pixels into a page-sized backing store. An in-DOM
     // <img> can be resized by theme rules before its transform is applied.
-    const canvas = this.rasterCanvas ?? this.element.ownerDocument.createDocumentFragment().createEl("canvas");
+    const canvas = this.rasterCanvas ?? this.createDetachedFragment().createEl("canvas");
     if (!this.rasterCanvas) {
       canvas.className = "betterscore-imported-raster";
       canvas.setAttribute("aria-hidden", "true");
@@ -190,7 +195,7 @@ export class PageSurface {
     while (!this.destroyed && !this.rendered) {
       const geometry = this.geometry;
       // Keep the last good bitmap in the DOM until the sharp replacement is ready.
-      const canvas = this.element.ownerDocument.createDocumentFragment().createEl("canvas");
+      const canvas = this.createDetachedFragment().createEl("canvas");
       canvas.className = "betterscore-pdf-canvas";
       // Apply fine rotation to the PDF, beneath screen-oriented annotation layers.
       const rotation = this.importedPage?.rotation ?? 0;

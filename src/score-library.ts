@@ -67,7 +67,7 @@ export class ScoreLibraryView extends ItemView {
       return terms.every(term => path.includes(term));
     }) : this.files;
 
-    const fragment = list.ownerDocument.createDocumentFragment();
+    const fragment = list.ownerDocument.adoptNode(createFragment());
     for (const file of matches) {
       const row = fragment.createEl("button", {
         type: "button",
