@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {SaveCoordinator} from "../src/save-coordinator";
 
+// Use browser-style numeric timeout handles in the Node test worker.
+test.before(() => {
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      setTimeout: (callback: () => void, delay?: number) => Number(setTimeout(callback, delay)),
+      clearTimeout: (id: number) => clearTimeout(id)
+    }
+  });
+});
+test.after(() => Reflect.deleteProperty(globalThis, "window"));
+
 interface Deferred {
   promise: Promise<void>;
   resolve: () => void;

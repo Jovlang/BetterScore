@@ -24,3 +24,7 @@ export interface PdfDocument {
   getPage(pageNumber: number): Promise<PdfPage>;
   destroy(): Promise<void>;
 }
+
+export interface PdfJs {
+  getDocument(options: {data: ArrayBuffer}): {promise: Promise<PdfDocument>};
+}

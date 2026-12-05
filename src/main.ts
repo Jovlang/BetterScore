@@ -8,6 +8,7 @@ import {
   TFile,
   WorkspaceLeaf
 } from "obsidian";
+import type {SettingDefinitionRender} from "obsidian";
 import {AnnotationStore} from "./annotation-store";
 import {BetterScoreView, VIEW_TYPE_BETTERSCORE} from "./score-view";
 import {normalizeRecentScores} from "./recent-scores";
@@ -94,7 +95,7 @@ export default class BetterScorePlugin extends Plugin {
 
     this.addCommand({
       id: "open-active-pdf",
-      name: "Open active PDF in BetterScore",
+      name: "Open active PDF",
       checkCallback: (checking) => {
         const file = this.app.workspace.getActiveFile();
         if (!isPdf(file)) return false;
@@ -453,32 +454,48 @@ class BetterScoreSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
+  private cacheSettings(): Array<{name: string; desc: string; render: (setting: Setting) => void}> {
+    return [
+      {
+        name: "High-memory desktop cache",
+        desc: "Keep rendered score pages in RAM across navigation and background tabs. Recommended only on desktops with ample memory; mobile always uses bounded eviction.",
+        render: (setting) => {
+          setting.addToggle((toggle) => {
+            toggle
+              .setValue(this.plugin.getSettings().highMemoryDesktopCache)
+              .setDisabled(Platform.isMobile)
+              .onChange((enabled) => this.plugin.setHighMemoryDesktopCache(enabled));
+          });
+        }
+      },
+      {
+        name: "Canvas cache budget per open score tab",
+        desc: "Maximum estimated canvas memory retained by each open BetterScore tab.",
+        render: (setting) => {
+          setting.addDropdown((dropdown) => {
+            for (const budget of DESKTOP_CACHE_BUDGETS_MB) {
+              dropdown.addOption(String(budget), budget >= 1024 ? `${budget / 1024} GiB` : `${budget} MiB`);
+            }
+            dropdown
+              .setValue(String(this.plugin.getSettings().desktopCacheBudgetMb))
+              .setDisabled(Platform.isMobile)
+              .onChange((value) => this.plugin.setDesktopCacheBudgetMb(Number(value)));
+          });
+        }
+      }
+    ];
+  }
+
+  getSettingDefinitions(): SettingDefinitionRender[] {
+    return this.cacheSettings();
+  }
+
+  // Obsidian versions before 1.13 use the same controls through display().
   display(): void {
     this.containerEl.empty();
-    const settings = this.plugin.getSettings();
-    new Setting(this.containerEl)
-      .setName("High-memory desktop cache")
-      .setDesc(
-        "Keep rendered score pages in RAM across navigation and background tabs. Recommended only on desktops with ample memory; mobile always uses bounded eviction."
-      )
-      .addToggle((toggle) => {
-        toggle
-          .setValue(settings.highMemoryDesktopCache)
-          .setDisabled(Platform.isMobile)
-          .onChange((enabled) => this.plugin.setHighMemoryDesktopCache(enabled));
-      });
-    new Setting(this.containerEl)
-      .setName("Canvas cache budget per open score tab")
-      .setDesc("Maximum estimated canvas memory retained by each open BetterScore tab.")
-      .addDropdown((dropdown) => {
-        for (const budget of DESKTOP_CACHE_BUDGETS_MB) {
-          dropdown.addOption(String(budget), budget >= 1024 ? `${budget / 1024} GiB` : `${budget} MiB`);
-        }
-        dropdown
-          .setValue(String(settings.desktopCacheBudgetMb))
-          .setDisabled(Platform.isMobile)
-          .onChange((value) => this.plugin.setDesktopCacheBudgetMb(Number(value)));
-      });
+    for (const {name, desc, render} of this.cacheSettings()) {
+      render(new Setting(this.containerEl).setName(name).setDesc(desc));
+    }
   }
 }
 

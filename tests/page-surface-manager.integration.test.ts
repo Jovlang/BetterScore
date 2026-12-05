@@ -199,7 +199,7 @@ class FakeElement {
   scrollLeft = 0;
   width = 0;
   height = 0;
-  readonly ownerDocument = {createElement: () => new FakeElement()};
+  readonly ownerDocument = {createDocumentFragment: () => new FakeElement()};
 
   getContext() { return {scale: () => undefined}; }
 

@@ -24,7 +24,7 @@ import {PageSurface} from "./page-surface";
 import {PageSurfaceManager} from "./page-surface-manager";
 import type {PageCacheOptions, PageSurfaceStats, ZoomAnchor} from "./page-surface-manager";
 import {PdfExportController} from "./pdf-export-controller";
-import type {PdfDocument} from "./pdf-types";
+import type {PdfDocument, PdfJs} from "./pdf-types";
 import {ThumbnailStrip} from "./thumbnail-strip";
 import {createViewerState} from "./viewer-layout";
 import type {SpreadOffset, ViewerState, ViewMode} from "./viewer-layout";
@@ -145,7 +145,8 @@ export class BetterScoreView extends FileView {
     this.saveCoordinator = new SaveCoordinator(
       (prepared) => this.store.save(prepared),
       500,
-      (error) => this.reportSaveError(error)
+      (error) => this.reportSaveError(error),
+      this.contentEl.win
     );
     this.registerDomEvent(document, "keydown", (event) => this.handleKeyboardShortcut(event));
     this.registerDomEvent(
@@ -370,7 +371,7 @@ export class BetterScoreView extends FileView {
     this.scoreContainer.createDiv({cls: "betterscore-loading", text: "Loading score…"});
 
     try {
-      const pdfjs = await loadPdfJs();
+      const pdfjs = await loadPdfJs() as PdfJs;
       const data = await this.app.vault.readBinary(file);
       const source = await createSourceIdentity(file.path, data);
       try {
@@ -383,7 +384,7 @@ export class BetterScoreView extends FileView {
           : `The annotation sidecar could not be read. Existing data was preserved: ${messageOf(error)}`;
         new Notice(`BetterScore: ${this.annotationBlockReason}`);
       }
-      this.pdf = (await pdfjs.getDocument({data}).promise) as PdfDocument;
+      this.pdf = await pdfjs.getDocument({data}).promise;
       const rasters = await readExperimentalRasters(this.app.vault, file, source.fingerprint, this.pdf.numPages)
         .catch(() => ({urls: new Map<number, string>(), settings: undefined, warning: "Could not read the 4SB raster descriptor."}));
       if (rasters.warning) new Notice(`BetterScore: ${rasters.warning}`);

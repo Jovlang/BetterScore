@@ -174,7 +174,7 @@ async function importArchive(app: App, file: File, signal: AbortSignal, status: 
       "Raster placement, supported text, fine page rotation and proportional portrait crop rectangles are experimental. Other crop/layout overrides, full text styling and 4SE are not applied. Flattened export omits these adjustments and imported layers.",
       "", ...metadataReport, "", ...records.map(row => `- #${row.ordinal} ${JSON.stringify(row.name)} → ${row.destination}. ${row.association ?? "Original PDF preserved."}`),
     ].join("\n"));
-    await vault.trash(marker, false);
+    await app.fileManager.trashFile(marker);
     return root;
   } catch (error) {
     throw new Error(`${root} is incomplete; review or remove it manually. ${error instanceof Error ? error.message : String(error)}`, {cause: error});
@@ -191,9 +191,8 @@ export async function readExperimentalRasters(
     return {urls, warning: "4SB import is incomplete; imported layers were not loaded."};
   }
   if (descriptor.stat.size > 1024 * 1024) return {urls, warning: "4SB raster descriptor is too large."};
-  const data = JSON.parse(await vault.read(descriptor));
-  if (data?.version !== 1 || data.fingerprint !== fingerprint ||
-      !data.pages || typeof data.pages !== "object" || Array.isArray(data.pages)) {
+  const data: unknown = JSON.parse(await vault.read(descriptor));
+  if (!isRecord(data) || data.version !== 1 || data.fingerprint !== fingerprint || !isRecord(data.pages)) {
     return {urls, warning: "4SB raster descriptor is unsupported or does not match this PDF."};
   }
   const folder = pdf.path.slice(0, pdf.path.lastIndexOf("/") + 1);
@@ -210,11 +209,10 @@ export async function readExperimentalRasters(
     else skipped++;
   }
   const settings = new Map<number, ImportedPage>();
-  if (data.pageSettings && typeof data.pageSettings === "object" && !Array.isArray(data.pageSettings)) {
-    for (const [key, raw] of Object.entries(data.pageSettings)) {
+  if (isRecord(data.pageSettings)) {
+    for (const [key, candidate] of Object.entries(data.pageSettings)) {
       const page = Number(key);
-      if (!/^[1-9]\d*$/.test(key) || page > pageCount || !raw || typeof raw !== "object") { skipped++; continue; }
-      const candidate = raw as ImportedPage;
+      if (!/^[1-9]\d*$/.test(key) || page > pageCount || !isRecord(candidate)) { skipped++; continue; }
       const entry: ImportedPage = {};
       if (validImportedCrop(candidate.crop)) entry.crop = candidate.crop;
       else if (candidate.crop !== undefined) skipped++;
@@ -228,4 +226,8 @@ export async function readExperimentalRasters(
     }
   }
   return {urls, settings, warning: skipped ? `${skipped} imported 4SB item(s) have missing files or invalid metadata.` : undefined};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }

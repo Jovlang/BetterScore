@@ -39,7 +39,7 @@ export async function createFlattenedPdf(
     );
     const overlayCanvas = rotateOverlayToPage(displayCanvas, angle);
     const pngBuffer = await canvasToBlob(overlayCanvas).then((blob) => blob.arrayBuffer());
-    const pngBytes = new Uint8Array(pngBuffer as ArrayBuffer);
+    const pngBytes = new Uint8Array(pngBuffer);
     const image = await document.embedPng(pngBytes);
     page.drawImage(image, {x: cropBox.x, y: cropBox.y, width, height});
     displayCanvas.width = 0;
@@ -69,7 +69,7 @@ function hasAnnotations(page: PageAnnotations): boolean {
 }
 
 function createCanvas(width: number, height: number, scale: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
+  const canvas = createEl("canvas");
   canvas.width = Math.max(1, Math.ceil(width * scale));
   canvas.height = Math.max(1, Math.ceil(height * scale));
   return canvas;
@@ -78,7 +78,7 @@ function createCanvas(width: number, height: number, scale: number): HTMLCanvasE
 function rotateOverlayToPage(canvas: HTMLCanvasElement, angle: number): HTMLCanvasElement {
   if (angle === 0) return canvas;
   const quarterTurn = angle === 90 || angle === 270;
-  const rotated = document.createElement("canvas");
+  const rotated = createEl("canvas");
   rotated.width = quarterTurn ? canvas.height : canvas.width;
   rotated.height = quarterTurn ? canvas.width : canvas.height;
   const context = rotated.getContext("2d");

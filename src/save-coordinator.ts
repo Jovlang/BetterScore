@@ -15,7 +15,7 @@ interface SaveRequest<T> {
 export class SaveCoordinator<T = void> {
   private requestedRevision = 0;
   private persistedRevision = 0;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
   private drainPromise: Promise<void> | null = null;
   private disposed = false;
   private queue: Array<SaveRequest<T>> = [];
@@ -23,7 +23,8 @@ export class SaveCoordinator<T = void> {
   constructor(
     private readonly save: SaveOperation<T>,
     private readonly debounceMs = 500,
-    private readonly onBackgroundError: SaveErrorHandler = () => undefined
+    private readonly onBackgroundError: SaveErrorHandler = () => undefined,
+    private readonly timerWindow: Pick<Window, "setTimeout" | "clearTimeout"> = window
   ) {}
 
   schedule(payload?: T): void {
@@ -43,7 +44,7 @@ export class SaveCoordinator<T = void> {
       this.queue.push(request);
     }
     this.clearTimer();
-    this.timer = setTimeout(() => {
+    this.timer = this.timerWindow.setTimeout(() => {
       this.timer = null;
       void this.ensureDrain().catch(this.onBackgroundError);
     }, this.debounceMs);
@@ -88,7 +89,7 @@ export class SaveCoordinator<T = void> {
 
   private clearTimer(): void {
     if (this.timer === null) return;
-    clearTimeout(this.timer);
+    this.timerWindow.clearTimeout(this.timer);
     this.timer = null;
   }
 }

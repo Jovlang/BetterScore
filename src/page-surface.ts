@@ -62,7 +62,7 @@ export class PageSurface {
     this.sizeCanvases();
     const rasterUrl = this.pointerHandlers.rasterUrl?.(pageNumber);
     if (rasterUrl) {
-      const img = this.element.ownerDocument.createElement("img");
+      const img = this.element.ownerDocument.createDocumentFragment().createEl("img");
       img.onload = () => this.positionRaster();
       img.onerror = () => this.pointerHandlers.onRasterError?.(pageNumber);
       this.raster = img;
@@ -109,18 +109,16 @@ export class PageSurface {
 
   private mountImportedText(): void {
     if (!this.importedPage?.text?.length) return;
-    const layer = this.element.ownerDocument.createElement("div");
+    const layer = this.element.ownerDocument.createDocumentFragment().createDiv();
     Object.assign(layer.style, {position: "absolute", inset: "0", pointerEvents: "none"});
     for (const item of this.importedPage.text) {
-      const text = this.element.ownerDocument.createElement("div");
-      text.textContent = item.text;
+      const text = layer.createDiv({text: item.text});
       Object.assign(text.style, {
         position: "absolute", left: item.x * 100 + "%", top: item.y * 100 + "%",
         width: item.width * 100 + "%", fontSize: item.size + "em", color: item.color,
         fontWeight: item.bold ? "bold" : "normal", fontFamily: "Helvetica, Arial, sans-serif",
         lineHeight: "1.2", whiteSpace: "pre-wrap", overflowWrap: "anywhere",
       });
-      layer.append(text);
     }
     this.overlay.before(layer);
     this.importedText = layer;
@@ -152,7 +150,7 @@ export class PageSurface {
     const [bx = x, by = y] = forward(...bottom);
     // Draw intrinsic PNG pixels into a page-sized backing store. An in-DOM
     // <img> can be resized by theme rules before its transform is applied.
-    const canvas = this.rasterCanvas ?? this.element.ownerDocument.createElement("canvas");
+    const canvas = this.rasterCanvas ?? this.element.ownerDocument.createDocumentFragment().createEl("canvas");
     if (!this.rasterCanvas) {
       canvas.className = "betterscore-imported-raster";
       canvas.setAttribute("aria-hidden", "true");
@@ -192,7 +190,7 @@ export class PageSurface {
     while (!this.destroyed && !this.rendered) {
       const geometry = this.geometry;
       // Keep the last good bitmap in the DOM until the sharp replacement is ready.
-      const canvas = this.element.ownerDocument.createElement("canvas");
+      const canvas = this.element.ownerDocument.createDocumentFragment().createEl("canvas");
       canvas.className = "betterscore-pdf-canvas";
       // Apply fine rotation to the PDF, beneath screen-oriented annotation layers.
       const rotation = this.importedPage?.rotation ?? 0;

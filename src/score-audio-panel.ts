@@ -175,8 +175,9 @@ export class ScoreAudioPanel {
   private startPlayback(): void {
     if (this.disposed || !this.player.hasAttribute("src")) return;
     const path = this.player.src;
-    void this.player.play().catch(error => {
-      if (!this.disposed && this.player.src === path && error?.name !== "AbortError") {
+    void this.player.play().catch((error: unknown) => {
+      const aborted = error !== null && typeof error === "object" && "name" in error && error.name === "AbortError";
+      if (!this.disposed && this.player.src === path && !aborted) {
         this.status.setText("Could not start playback. Check the audio file and try again.");
       }
     });

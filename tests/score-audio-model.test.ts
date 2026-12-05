@@ -15,7 +15,7 @@ test("audio paths are portable within the vault and preserve Unicode and spaces"
 
 test("rejects escapes, absolute paths, non-audio files and URL-like paths", () => {
   for (const path of ["../../../private.mp3", "/track.mp3", "C:/track.mp3", "..\\track.mp3",
-    "https://example.test/track.mp3", "bass.pdf", "Audio//bass.mp3", "Audio/./bass.mp3", "a\u0000.mp3"]) {
+    "https://example.test/track.mp3", "bass.pdf", "Audio//bass.mp3", "Audio/./bass.mp3", "a\u0000.mp3", "a\u001f.mp3", "a\u007f.mp3"]) {
     assert.equal(resolveAudioPath(score, path), null, path);
   }
 });
@@ -40,6 +40,8 @@ test("named markers round-trip per track and invalid markers are rejected", () =
   const data = {version: 1 as const, fingerprint, tracks: [bass, {label: "Orchestra", path: "Orchestra.mp3"}]};
   const raw = serializeScoreAudio(data, score);
   assert.deepEqual(parseScoreAudio(raw, fingerprint, score), data);
-  assert.throws(() => parseScoreAudio(raw.replace("3766.45", "-1"), fingerprint, score), /unsupported/);
+  for (const value of ["-1", "null", '"3766.45"', "{}"]) {
+    assert.throws(() => parseScoreAudio(raw.replace("3766.45", value), fingerprint, score), /unsupported/);
+  }
   assert.throws(() => serializeScoreAudio({...data, tracks: [{...bass, markers: [...bass.markers, ...bass.markers]}]}, score), /unsupported/);
 });

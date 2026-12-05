@@ -2,7 +2,13 @@ export const audioSidecarSuffix = ".betterscore-audio.json";
 export const maxAudioSidecarBytes = 256 * 1024;
 const maxTracks = 100;
 const audioExtension = /\.(mp3|m4a|aac|wav|ogg|opus|flac|caf|mp4|webm)$/i;
-const unsafe = /[:\\\u0000-\u001f\u007f]/;
+function hasUnsafePathCharacter(path: string): boolean {
+  for (let i = 0; i < path.length; i++) {
+    const code = path.charCodeAt(i);
+    if (code <= 31 || code === 127 || path[i] === ":" || path[i] === "\\") return true;
+  }
+  return false;
+}
 
 export interface AudioMarker { id: string; label: string; seconds: number }
 export interface ScoreTrack { label: string; path: string; markers?: AudioMarker[] }
@@ -10,10 +16,12 @@ export interface ScoreTrack { label: string; path: string; markers?: AudioMarker
 export function validAudioMarkers(value: unknown): value is AudioMarker[] {
   if (!Array.isArray(value) || value.length > 100) return false;
   const ids = new Set<string>();
-  return value.every(marker => {
-    if (!marker || typeof marker.id !== "string" || !/^[a-z0-9-]{1,64}$/i.test(marker.id) ||
+  return value.every((marker: unknown) => {
+    if (marker === null || typeof marker !== "object" ||
+        !("id" in marker) || !("label" in marker) || !("seconds" in marker) ||
+        typeof marker.id !== "string" || !/^[a-z0-9-]{1,64}$/i.test(marker.id) ||
         typeof marker.label !== "string" || !marker.label.trim() || marker.label.length > 120 ||
-        !Number.isFinite(marker.seconds) || marker.seconds < 0 || marker.seconds > 7 * 86400 ||
+        typeof marker.seconds !== "number" || !Number.isFinite(marker.seconds) || marker.seconds < 0 || marker.seconds > 7 * 86400 ||
         ids.has(marker.id)) return false;
     ids.add(marker.id);
     return true;
@@ -26,7 +34,7 @@ export function isAudioPath(path: string): boolean {
 }
 
 export function resolveAudioPath(scorePath: string, relative: string): string | null {
-  if (!relative || relative.length > 4096 || relative.startsWith("/") || unsafe.test(relative)) return null;
+  if (!relative || relative.length > 4096 || relative.startsWith("/") || hasUnsafePathCharacter(relative)) return null;
   const parts = scorePath.split("/").slice(0, -1);
   for (const part of relative.split("/")) {
     if (!part || part === ".") return null;
