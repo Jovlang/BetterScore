@@ -1,7 +1,7 @@
 import {ItemView, setIcon, TFile, WorkspaceLeaf} from "obsidian";
 import {isPdfPath} from "./file-types";
 
-export const VIEW_TYPE_SCORE_LIBRARY = "betterscore-library";
+export const VIEW_TYPE_SCORE_LIBRARY = "partitura-library";
 
 export class ScoreLibraryView extends ItemView {
   private searchEl?: HTMLInputElement;
@@ -14,19 +14,19 @@ export class ScoreLibraryView extends ItemView {
   }
 
   getViewType(): string { return VIEW_TYPE_SCORE_LIBRARY; }
-  getDisplayText(): string { return "BetterScore scores"; }
+  getDisplayText(): string { return "Partitura scores"; }
   getIcon(): string { return "music-2"; }
 
   async onOpen(): Promise<void> {
     this.contentEl.empty();
-    this.contentEl.addClass("betterscore-library");
-    const search = this.contentEl.createDiv({cls: "search-input-container betterscore-library-search"});
+    this.contentEl.addClass("partitura-library");
+    const search = this.contentEl.createDiv({cls: "search-input-container partitura-library-search"});
     this.searchEl = search.createEl("input", {
       type: "search",
       placeholder: "Filter scores…",
       attr: {"aria-label": "Filter PDF scores by name or folder"}
     });
-    this.listEl = this.contentEl.createDiv({cls: "betterscore-library-list"});
+    this.listEl = this.contentEl.createDiv({cls: "partitura-library-list"});
     this.registerDomEvent(this.searchEl, "input", () => this.render());
     this.registerEvent(this.app.vault.on("create", file => {
       if (isPdfPath(file.path)) this.scheduleRefresh();
@@ -71,21 +71,21 @@ export class ScoreLibraryView extends ItemView {
     for (const file of matches) {
       const row = fragment.createEl("button", {
         type: "button",
-        cls: "tree-item-self is-clickable betterscore-library-row",
+        cls: "tree-item-self is-clickable partitura-library-row",
         attr: {"aria-label": file.path},
         title: file.path
       });
-      setIcon(row.createSpan({cls: "betterscore-library-icon", attr: {"aria-hidden": "true"}}), "file-music");
-      const text = row.createSpan({cls: "betterscore-library-label"});
-      text.createSpan({cls: "betterscore-library-title", text: file.basename});
+      setIcon(row.createSpan({cls: "partitura-library-icon", attr: {"aria-hidden": "true"}}), "file-music");
+      const text = row.createSpan({cls: "partitura-library-label"});
+      text.createSpan({cls: "partitura-library-title", text: file.basename});
       if (file.parent && !file.parent.isRoot()) {
-        text.createSpan({cls: "betterscore-library-path", text: file.parent.path});
+        text.createSpan({cls: "partitura-library-path", text: file.parent.path});
       }
       row.addEventListener("click", () => this.openScore(file));
     }
 
     if (!matches.length) fragment.createDiv({
-      cls: "betterscore-library-empty",
+      cls: "partitura-library-empty",
       text: this.files.length ? "No matching scores." : "No PDFs found in this vault."
     });
     list.replaceChildren(fragment);

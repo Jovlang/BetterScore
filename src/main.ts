@@ -10,12 +10,12 @@ import {
 } from "obsidian";
 import type {SettingDefinitionRender} from "obsidian";
 import {AnnotationStore} from "./annotation-store";
-import {BetterScoreView, VIEW_TYPE_BETTERSCORE} from "./score-view";
+import {PartituraView, VIEW_TYPE_PARTITURA} from "./score-view";
 import {normalizeRecentScores} from "./recent-scores";
 import {ScoreSwitcherModal} from "./score-switcher";
 import {ScoreLibraryView, VIEW_TYPE_SCORE_LIBRARY} from "./score-library";
 import {
-  BetterScoreSettings,
+  PartituraSettings,
   DESKTOP_CACHE_BUDGETS_MB,
   EraserMode,
   getInkStyle,
@@ -29,10 +29,10 @@ import {SaveCoordinator} from "./save-coordinator";
 import type {ViewerState, ViewMode} from "./viewer-layout";
 import {Experimental4sbModal} from "./experimental-4sb";
 
-export default class BetterScorePlugin extends Plugin {
+export default class PartituraPlugin extends Plugin {
   private unloading = false;
   private libraryOpening?: Promise<WorkspaceLeaf | null>;
-  private pluginSettings: BetterScoreSettings = normalizeSettings(null);
+  private pluginSettings: PartituraSettings = normalizeSettings(null);
   private readonly dataSaves = new SaveCoordinator(
     () => this.saveData(this.pluginSettings),
     600,
@@ -47,8 +47,8 @@ export default class BetterScorePlugin extends Plugin {
     }));
     const annotationStore = new AnnotationStore(this.app.vault);
     this.registerView(
-      VIEW_TYPE_BETTERSCORE,
-      (leaf) => new BetterScoreView(
+      VIEW_TYPE_PARTITURA,
+      (leaf) => new PartituraView(
         leaf,
         (tool) => getInkStyle(this.pluginSettings, tool),
         (tool, change) => this.setInkStyle(tool, change),
@@ -74,7 +74,7 @@ export default class BetterScorePlugin extends Plugin {
     );
     this.registerView(VIEW_TYPE_SCORE_LIBRARY, leaf => new ScoreLibraryView(leaf, file => {
       void this.openLibraryScore(file).catch(error => {
-        new Notice(`BetterScore could not open the score: ${messageOf(error)}`);
+        new Notice(`Partitura could not open the score: ${messageOf(error)}`);
       });
     }));
     this.app.workspace.onLayoutReady(() => this.showScoreLibrary(false));
@@ -83,7 +83,7 @@ export default class BetterScorePlugin extends Plugin {
       name: "Show score library",
       callback: () => this.showScoreLibrary(true)
     });
-    this.addSettingTab(new BetterScoreSettingTab(this.app, this));
+    this.addSettingTab(new PartituraSettingTab(this.app, this));
     if (!Platform.isMobile) this.addCommand({
       id: "import-4sb-experimental",
       name: "Import forScore archive (.4sb, experimental)",
@@ -113,12 +113,12 @@ export default class BetterScorePlugin extends Plugin {
       id: "show-render-statistics",
       name: "Show render statistics",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         const stats = view?.getRenderStats();
         if (!stats) return false;
         if (!checking) {
           new Notice(
-            `BetterScore page ${stats.currentPage}/${stats.totalPages} · `
+            `Partitura page ${stats.currentPage}/${stats.totalPages} · `
             + `${stats.mountedSurfaces} surfaces · ${stats.activeCanvases} canvases · `
             + `${stats.totalCanvasPixels.toLocaleString()} px `
             + `(~${Math.round(stats.estimatedCanvasBytes / (1024 * 1024))} MiB`
@@ -140,7 +140,7 @@ export default class BetterScorePlugin extends Plugin {
       id: "next-page",
       name: "Next page",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         if (!view?.getViewerState()) return false;
         if (!checking) view.navigateNext();
         return true;
@@ -150,7 +150,7 @@ export default class BetterScorePlugin extends Plugin {
       id: "previous-page",
       name: "Previous page",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         if (!view?.getViewerState()) return false;
         if (!checking) view.navigatePrevious();
         return true;
@@ -166,7 +166,7 @@ export default class BetterScorePlugin extends Plugin {
         id: `view-${choice.mode}`,
         name: choice.label,
         checkCallback: (checking) => {
-          const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+          const view = this.app.workspace.getActiveViewOfType(PartituraView);
           if (!view?.getViewerState()) return false;
           if (!checking) view.setViewMode(choice.mode);
           return true;
@@ -177,7 +177,7 @@ export default class BetterScorePlugin extends Plugin {
       id: "toggle-spread-pairing",
       name: "Toggle spread page pairing",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         if (!view) return false;
         const state = view.getViewerState();
         if (!state) return false;
@@ -189,7 +189,7 @@ export default class BetterScorePlugin extends Plugin {
       id: "toggle-finger-drawing",
       name: "Toggle finger drawing",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         if (!view) return false;
         if (!checking) view.toggleFingerDrawing();
         return true;
@@ -214,7 +214,7 @@ export default class BetterScorePlugin extends Plugin {
       id: "toggle-performance-mode",
       name: "Toggle fullscreen performance mode",
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+        const view = this.app.workspace.getActiveViewOfType(PartituraView);
         if (!view?.canTogglePerformanceMode()) return false;
         if (!checking) view.togglePerformanceMode();
         return true;
@@ -241,12 +241,12 @@ export default class BetterScorePlugin extends Plugin {
         if (checking) return true;
         const enabled = !this.pluginSettings.highMemoryDesktopCache;
         void this.setHighMemoryDesktopCache(enabled).then(() => {
-          new Notice(`BetterScore high-memory desktop cache: ${enabled ? "on" : "off"}`);
+          new Notice(`Partitura high-memory desktop cache: ${enabled ? "on" : "off"}`);
         });
         return true;
       }
     });
-    this.addRibbonIcon("music-2", "Open BetterScore score switcher", () => {
+    this.addRibbonIcon("music-2", "Open Partitura score switcher", () => {
       this.openScoreSwitcher();
     });
 
@@ -255,7 +255,7 @@ export default class BetterScorePlugin extends Plugin {
         if (!isPdf(file)) return;
         menu.addItem((item) => {
           item
-            .setTitle("Open in BetterScore")
+            .setTitle("Open in Partitura")
             .setIcon("music-2")
             .onClick(() => this.openScore(file, leaf));
         });
@@ -271,11 +271,11 @@ export default class BetterScorePlugin extends Plugin {
         void annotationStore.handlePdfRename(file, oldPath).then((result) => {
           if (result === "conflict") {
             new Notice(
-              `BetterScore did not move the annotations because ${file.basename}.betterscore.json already exists.`
+              `Partitura did not move the annotations because ${file.basename}.partitura.json already exists.`
             );
           }
         }).catch((error: unknown) => {
-          new Notice(`BetterScore could not move the annotation sidecar: ${messageOf(error)}`);
+          new Notice(`Partitura could not move the annotation sidecar: ${messageOf(error)}`);
         });
       })
     );
@@ -283,8 +283,8 @@ export default class BetterScorePlugin extends Plugin {
 
   onunload(): void {
     this.unloading = true;
-    for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)) {
-      if (view instanceof BetterScoreView) view.exitPerformanceMode();
+    for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_PARTITURA)) {
+      if (view instanceof PartituraView) view.exitPerformanceMode();
     }
   }
 
@@ -296,8 +296,8 @@ export default class BetterScorePlugin extends Plugin {
         ? {penColor: style.color, penWidth: style.width}
         : {highlighterColor: style.color, highlighterWidth: style.width})
     });
-    for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)) {
-      if (view instanceof BetterScoreView) view.refreshInkStyleButtons();
+    for (const {view} of this.app.workspace.getLeavesOfType(VIEW_TYPE_PARTITURA)) {
+      if (view instanceof PartituraView) view.refreshInkStyleButtons();
     }
     await this.persistSettings();
   }
@@ -324,7 +324,7 @@ export default class BetterScorePlugin extends Plugin {
   }
 
   private reportDataSaveError(error: unknown): void {
-    new Notice(`BetterScore could not save plugin data: ${messageOf(error)}`);
+    new Notice(`Partitura could not save plugin data: ${messageOf(error)}`);
   }
 
   private setRecentScores(history: readonly string[]): void {
@@ -335,7 +335,7 @@ export default class BetterScorePlugin extends Plugin {
   private openScoreSwitcher(): void {
     const hasPdfs = this.app.vault.getFiles().some((file) => isPdf(file));
     if (!hasPdfs) {
-      new Notice("BetterScore: No PDF files found in this vault.");
+      new Notice("Partitura: No PDF files found in this vault.");
       return;
     }
     const recent = normalizeRecentScores([...this.app.workspace.getLastOpenFiles(), ...this.pluginSettings.recentScores]);
@@ -354,7 +354,7 @@ export default class BetterScorePlugin extends Plugin {
     await this.persistSettings();
   }
 
-  getSettings(): BetterScoreSettings {
+  getSettings(): PartituraSettings {
     return this.pluginSettings;
   }
 
@@ -385,15 +385,15 @@ export default class BetterScorePlugin extends Plugin {
 
   private async refreshOpenScoreCacheOptions(): Promise<void> {
     const options = this.pageCacheOptions();
-    await Promise.all(this.app.workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE).map((leaf) => {
-      return leaf.view instanceof BetterScoreView
+    await Promise.all(this.app.workspace.getLeavesOfType(VIEW_TYPE_PARTITURA).map((leaf) => {
+      return leaf.view instanceof PartituraView
         ? leaf.view.setPageCacheOptions(options)
         : Promise.resolve();
     }));
   }
 
-  private withActiveScore(checking: boolean, action: (view: BetterScoreView) => void): boolean {
-    const view = this.app.workspace.getActiveViewOfType(BetterScoreView);
+  private withActiveScore(checking: boolean, action: (view: PartituraView) => void): boolean {
+    const view = this.app.workspace.getActiveViewOfType(PartituraView);
     if (!view) return false;
     if (!checking) action(view);
     return true;
@@ -404,7 +404,7 @@ export default class BetterScorePlugin extends Plugin {
     void this.ensureScoreLibrary().then(async leaf => {
       if (leaf && reveal && !this.unloading) await this.app.workspace.revealLeaf(leaf);
     }).catch(error => {
-      new Notice(`BetterScore could not open the score library: ${messageOf(error)}`);
+      new Notice(`Partitura could not open the score library: ${messageOf(error)}`);
     });
   }
 
@@ -424,7 +424,7 @@ export default class BetterScorePlugin extends Plugin {
   private async openLibraryScore(file: TFile): Promise<void> {
     const workspace = this.app.workspace;
     const current = workspace.getMostRecentLeaf(workspace.rootSplit);
-    const existing = workspace.getLeavesOfType(VIEW_TYPE_BETTERSCORE)
+    const existing = workspace.getLeavesOfType(VIEW_TYPE_PARTITURA)
       .find(leaf => leaf.getViewState().state?.file === file.path);
     if (existing) {
       await workspace.revealLeaf(existing);
@@ -432,7 +432,7 @@ export default class BetterScorePlugin extends Plugin {
       return;
     }
     const state = current?.getViewState();
-    const target = current && (state?.type === "empty" || (state?.type === VIEW_TYPE_BETTERSCORE && !state.pinned))
+    const target = current && (state?.type === "empty" || (state?.type === VIEW_TYPE_PARTITURA && !state.pinned))
       ? current
       : workspace.getLeaf("tab");
     await this.openScore(file, target);
@@ -441,7 +441,7 @@ export default class BetterScorePlugin extends Plugin {
   private async openScore(file: TFile, leaf?: WorkspaceLeaf): Promise<void> {
     const target = leaf ?? this.app.workspace.getLeaf(false);
     await target.setViewState({
-      type: VIEW_TYPE_BETTERSCORE,
+      type: VIEW_TYPE_PARTITURA,
       state: {file: file.path},
       active: true
     });
@@ -449,8 +449,8 @@ export default class BetterScorePlugin extends Plugin {
   }
 }
 
-class BetterScoreSettingTab extends PluginSettingTab {
-  constructor(app: App, private readonly plugin: BetterScorePlugin) {
+class PartituraSettingTab extends PluginSettingTab {
+  constructor(app: App, private readonly plugin: PartituraPlugin) {
     super(app, plugin);
   }
 
@@ -470,7 +470,7 @@ class BetterScoreSettingTab extends PluginSettingTab {
       },
       {
         name: "Canvas cache budget per open score tab",
-        desc: "Maximum estimated canvas memory retained by each open BetterScore tab.",
+        desc: "Maximum estimated canvas memory retained by each open Partitura tab.",
         render: (setting) => {
           setting.addDropdown((dropdown) => {
             for (const budget of DESKTOP_CACHE_BUDGETS_MB) {

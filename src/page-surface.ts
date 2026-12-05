@@ -49,11 +49,11 @@ export class PageSurface {
     this.element.style.height = `${this.cssHeight}px`;
     this.element.dataset.page = String(pageNumber);
 
-    this.pdfCanvas = this.element.createEl("canvas", {cls: "betterscore-pdf-canvas"});
+    this.pdfCanvas = this.element.createEl("canvas", {cls: "partitura-pdf-canvas"});
     this.pdfCanvas.width = 0;
     this.pdfCanvas.height = 0;
 
-    this.overlay = this.element.createEl("canvas", {cls: "betterscore-ink-canvas"});
+    this.overlay = this.element.createEl("canvas", {cls: "partitura-ink-canvas"});
     const annotationContext = this.overlay.getContext("2d");
     if (!annotationContext) throw new Error("Annotation canvas is not available");
     this.annotationContext = annotationContext;
@@ -157,7 +157,7 @@ export class PageSurface {
     // <img> can be resized by theme rules before its transform is applied.
     const canvas = this.rasterCanvas ?? this.createDetachedFragment().createEl("canvas");
     if (!this.rasterCanvas) {
-      canvas.className = "betterscore-imported-raster";
+      canvas.className = "partitura-imported-raster";
       canvas.setAttribute("aria-hidden", "true");
       (this.importedText ?? this.overlay).before(canvas);
       this.rasterCanvas = canvas;
@@ -196,7 +196,7 @@ export class PageSurface {
       const geometry = this.geometry;
       // Keep the last good bitmap in the DOM until the sharp replacement is ready.
       const canvas = this.createDetachedFragment().createEl("canvas");
-      canvas.className = "betterscore-pdf-canvas";
+      canvas.className = "partitura-pdf-canvas";
       // Apply fine rotation to the PDF, beneath screen-oriented annotation layers.
       const rotation = this.importedPage?.rotation ?? 0;
       const crop = this.importedPage?.crop;

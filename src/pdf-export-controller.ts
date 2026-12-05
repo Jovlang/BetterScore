@@ -22,15 +22,15 @@ export class PdfExportController {
       ) {
         return null;
       }
-      notice = new Notice("BetterScore: Exporting annotated PDF…", 0);
+      notice = new Notice("Partitura: Exporting annotated PDF…", 0);
       const source = await this.app.vault.readBinary(file);
       const bytes = await createFlattenedPdf(source, annotations);
       const outputPath = this.availableOutputPath(file.path);
       await this.app.vault.createBinary(outputPath, Uint8Array.from(bytes).buffer);
-      new Notice(`BetterScore exported ${outputPath}`, 8000);
+      new Notice(`Partitura exported ${outputPath}`, 8000);
       return outputPath;
     } catch (error) {
-      new Notice(`BetterScore export failed: ${messageOf(error)}`, 10000);
+      new Notice(`Partitura export failed: ${messageOf(error)}`, 10000);
       return null;
     } finally {
       notice?.hide();
@@ -66,7 +66,7 @@ class LargeExportModal extends Modal {
     this.contentEl.createEl("p", {
       text: `${size} MiB must be held in memory along with decoded PDF data and the complete output. This may close Obsidian on a memory-constrained device.`
     });
-    const actions = this.contentEl.createDiv({cls: "betterscore-export-warning-actions"});
+    const actions = this.contentEl.createDiv({cls: "partitura-export-warning-actions"});
     const cancel = actions.createEl("button", {text: "Cancel"});
     const proceed = actions.createEl("button", {
       cls: "mod-warning",

@@ -10,7 +10,7 @@ export interface InkStyle {
   width: number;
 }
 
-export interface BetterScoreSettings {
+export interface PartituraSettings {
   penColor: string;
   penWidth: number;
   highlighterColor: string;
@@ -24,7 +24,7 @@ export interface BetterScoreSettings {
   recentScores: string[];
 }
 
-export const DEFAULT_SETTINGS: BetterScoreSettings = {
+export const DEFAULT_SETTINGS: PartituraSettings = {
   penColor: "#e53935",
   penWidth: 0.0045,
   highlighterColor: "#ffd60a",
@@ -79,13 +79,13 @@ export const INK_PRESETS = {
   }
 } as const;
 
-export function getInkStyle(settings: BetterScoreSettings, tool: AnnotationTool): InkStyle {
+export function getInkStyle(settings: PartituraSettings, tool: AnnotationTool): InkStyle {
   return tool === "pen"
     ? {color: settings.penColor, width: settings.penWidth}
     : {color: settings.highlighterColor, width: settings.highlighterWidth};
 }
 
-export function normalizeSettings(value: unknown): BetterScoreSettings {
+export function normalizeSettings(value: unknown): PartituraSettings {
   if (!isRecord(value)) return {...DEFAULT_SETTINGS, readingPositions: [], recentScores: []};
   return {
     penColor: normalizeInkColor(value.penColor, "pen", DEFAULT_SETTINGS.penColor),

@@ -81,14 +81,14 @@ export class ThumbnailStrip {
 
     for (let pageNumber = 1; pageNumber <= this.pdf.numPages; pageNumber += 1) {
       const button = this.container.createEl("button", {
-        cls: "betterscore-thumbnail",
+        cls: "partitura-thumbnail",
         attr: {type: "button", "aria-label": `Go to page ${pageNumber}`}
       });
       button.dataset.page = String(pageNumber);
-      const canvas = button.createEl("canvas", {cls: "betterscore-thumbnail-canvas"});
+      const canvas = button.createEl("canvas", {cls: "partitura-thumbnail-canvas"});
       canvas.width = 1;
       canvas.height = 1;
-      button.createSpan({cls: "betterscore-thumbnail-label", text: String(pageNumber)});
+      button.createSpan({cls: "partitura-thumbnail-label", text: String(pageNumber)});
       button.addEventListener("click", () => this.onSelect(pageNumber));
       this.buttons.set(pageNumber, button);
       this.canvases.set(pageNumber, canvas);

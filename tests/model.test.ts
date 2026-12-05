@@ -15,8 +15,8 @@ function source(path: string, fingerprint = "sha256-partial:test"): SourceIdenti
 }
 
 test("sidecarPath keeps annotations beside the score", () => {
-  assert.equal(sidecarPath("Scores/Requiem.pdf"), "Scores/Requiem.betterscore.json");
-  assert.equal(sidecarPath("Score.PDF"), "Score.betterscore.json");
+  assert.equal(sidecarPath("Scores/Requiem.pdf"), "Scores/Requiem.partitura.json");
+  assert.equal(sidecarPath("Score.PDF"), "Score.partitura.json");
 });
 
 test("sidecars serialize compact tuple points and round-trip", () => {

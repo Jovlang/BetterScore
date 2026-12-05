@@ -8,7 +8,7 @@ test("score switcher includes PDFs case-insensitively", () => {
 });
 
 test("score switcher excludes sidecars and unrelated files", () => {
-  assert.equal(isPdfPath("Scores/Requiem.betterscore.json"), false);
+  assert.equal(isPdfPath("Scores/Requiem.partitura.json"), false);
   assert.equal(isPdfPath("Scores/Requiem.md"), false);
   assert.equal(isPdfPath("Scores/pdf-notes.txt"), false);
 });

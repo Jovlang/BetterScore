@@ -1,4 +1,4 @@
-name: Publish BetterScore
+name: Publish Partitura
 
 on:
   push:

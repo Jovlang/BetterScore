@@ -19,7 +19,7 @@ export class Experimental4sbModal extends Modal {
 
   onOpen(): void {
     this.titleEl.setText("Experimental forScore archive import");
-    this.contentEl.createEl("p", {text: "Creates a new test folder inside BetterScore Imports. Raster placement is experimental; inspect the report before relying on it. No existing scores or backups are modified."});
+    this.contentEl.createEl("p", {text: "Creates a new test folder inside Partitura Imports. Raster placement is experimental; inspect the report before relying on it. No existing scores or backups are modified."});
     const picker = this.contentEl.createEl("input", {type: "file"});
     picker.accept = ".4sb";
     const status = this.contentEl.createEl("p");
@@ -64,7 +64,7 @@ function pngDimensions(payload: ArrayBuffer): [number, number] | null {
 
 async function importArchive(app: App, file: File, signal: AbortSignal, status: (text: string) => void) {
   const vault = app.vault;
-  const imports = "BetterScore Imports";
+  const imports = "Partitura Imports";
   let root = `${imports}/4SB test import`;
   for (let i = 2; await vault.adapter.exists(root); i++) root = `${imports}/4SB test import ${i}`;
   signal.throwIfAborted();

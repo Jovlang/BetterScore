@@ -51,7 +51,7 @@ import {
   nearlyEqual
 } from "./settings";
 
-export const VIEW_TYPE_BETTERSCORE = "betterscore-pdf";
+export const VIEW_TYPE_PARTITURA = "partitura-pdf";
 
 type ActiveTool = AnnotationTool | "eraser" | "text";
 
@@ -75,7 +75,7 @@ interface AnnotationGesture {
   stroke: Stroke | null;
 }
 
-export class BetterScoreView extends FileView {
+export class PartituraView extends FileView {
   private readonly store = new AnnotationStore(this.app.vault);
   private readonly pdfExporter = new PdfExportController(this.app);
   private pdf: PdfDocument | null = null;
@@ -169,11 +169,11 @@ export class BetterScoreView extends FileView {
   }
 
   getViewType(): string {
-    return VIEW_TYPE_BETTERSCORE;
+    return VIEW_TYPE_PARTITURA;
   }
 
   getDisplayText(): string {
-    return this.file?.basename ?? "BetterScore";
+    return this.file?.basename ?? "Partitura";
   }
 
   getIcon(): string {
@@ -273,14 +273,14 @@ export class BetterScoreView extends FileView {
     this.fingerPan?.reset();
     this.clearWheelZoom();
     this.performanceMode = enabled;
-    this.contentEl.toggleClass("betterscore-performance", enabled);
-    this.scoreContainer?.toggleClass("betterscore-performance-pages", enabled);
+    this.contentEl.toggleClass("partitura-performance", enabled);
+    this.scoreContainer?.toggleClass("partitura-performance-pages", enabled);
     if (this.exitPerformanceButton) this.exitPerformanceButton.hidden = !enabled;
     this.updatePerformanceWakeLock();
     if (restoreLayout) {
       manager?.resizeViewport(anchor);
       const button = enabled ? this.exitPerformanceButton : this.performanceButton;
-      if (enabled || this.app.workspace.getActiveViewOfType(BetterScoreView) === this) {
+      if (enabled || this.app.workspace.getActiveViewOfType(PartituraView) === this) {
         button?.focus({preventScroll: true});
       }
     }
@@ -342,20 +342,20 @@ export class BetterScoreView extends FileView {
     this.annotationsWritable = true;
     this.annotationBlockReason = "";
     this.contentEl.empty();
-    this.contentEl.addClass("betterscore-view");
+    this.contentEl.addClass("partitura-view");
     this.renderToolbar();
     this.exitPerformanceButton = this.contentEl.createEl("button", {
-      cls: "betterscore-performance-exit",
+      cls: "partitura-performance-exit",
       attr: {type: "button", "aria-label": "Exit fullscreen", title: "Exit fullscreen"}
     });
     this.exitPerformanceButton.hidden = true;
     setIcon(this.exitPerformanceButton, "minimize");
     this.exitPerformanceButton.addEventListener("click", () => this.togglePerformanceMode());
-    const audioHost = this.contentEl.createDiv({cls: "betterscore-audio-host"});
+    const audioHost = this.contentEl.createDiv({cls: "partitura-audio-host"});
     audioHost.hidden = true;
-    this.viewerBody = this.contentEl.createDiv({cls: "betterscore-viewer-body"});
-    this.thumbnailPane = this.viewerBody.createDiv({cls: "betterscore-thumbnail-pane"});
-    this.scoreContainer = this.viewerBody.createDiv({cls: "betterscore-pages"});
+    this.viewerBody = this.contentEl.createDiv({cls: "partitura-viewer-body"});
+    this.thumbnailPane = this.viewerBody.createDiv({cls: "partitura-thumbnail-pane"});
+    this.scoreContainer = this.viewerBody.createDiv({cls: "partitura-pages"});
     this.fingerPan = new FingerPan(this.scoreContainer, () => this.canFingerPan(), () => !this.annotationGesture);
     this.pinchZoom = new PinchZoom(this.scoreContainer, (point) => {
       if (this.getFingerDrawingEnabled() || this.annotationGesture) return null;
@@ -368,7 +368,7 @@ export class BetterScoreView extends FileView {
       navigation?.surface.releasePointer(navigation.pointerId);
       return session;
     });
-    this.scoreContainer.createDiv({cls: "betterscore-loading", text: "Loading score…"});
+    this.scoreContainer.createDiv({cls: "partitura-loading", text: "Loading score…"});
 
     try {
       const pdfjs = await loadPdfJs() as PdfJs;
@@ -382,12 +382,12 @@ export class BetterScoreView extends FileView {
         this.annotationBlockReason = error instanceof SourceFingerprintMismatchError
           ? "This PDF does not match the annotation sidecar. Existing annotations were preserved."
           : `The annotation sidecar could not be read. Existing data was preserved: ${messageOf(error)}`;
-        new Notice(`BetterScore: ${this.annotationBlockReason}`);
+        new Notice(`Partitura: ${this.annotationBlockReason}`);
       }
       this.pdf = await pdfjs.getDocument({data}).promise;
       const rasters = await readExperimentalRasters(this.app.vault, file, source.fingerprint, this.pdf.numPages)
         .catch(() => ({urls: new Map<number, string>(), settings: undefined, warning: "Could not read the 4SB raster descriptor."}));
-      if (rasters.warning) new Notice(`BetterScore: ${rasters.warning}`);
+      if (rasters.warning) new Notice(`Partitura: ${rasters.warning}`);
       this.navigationController = new NavigationController(
         this.pdf.numPages,
         (change) => this.handleNavigationChange(change),
@@ -400,7 +400,7 @@ export class BetterScoreView extends FileView {
       this.surfaceManager = new PageSurfaceManager(this.scoreContainer, this.pdf, {
         rasterUrl: (page) => rasters.urls.get(page),
         importedPage: (page) => rasters.settings?.get(page),
-        onRasterError: (page) => new Notice(`BetterScore: Could not display experimental 4SB overlay on page ${page}.`),
+        onRasterError: (page) => new Notice(`Partitura: Could not display experimental 4SB overlay on page ${page}.`),
         onPointerDown: (surface, event) => this.handlePointerDown(surface, event),
         onPointerMove: (surface, event) => this.handlePointerMove(surface, event),
         onPointerEnd: (surface, event) => this.handlePointerEnd(surface, event),
@@ -413,7 +413,7 @@ export class BetterScoreView extends FileView {
           this.navigationController?.syncViewportPage(pageNumber);
         },
         onRenderError: (pageNumber, error) => {
-          new Notice(`BetterScore could not render page ${pageNumber}: ${messageOf(error)}`);
+          new Notice(`Partitura could not render page ${pageNumber}: ${messageOf(error)}`);
         }
       }, source.size, this.getPageCacheOptions());
       this.thumbnailStrip = new ThumbnailStrip(
@@ -421,7 +421,7 @@ export class BetterScoreView extends FileView {
         this.pdf,
         (pageNumber) => this.navigationController?.goToPage(pageNumber),
         (pageNumber, error) => {
-          console.warn(`BetterScore thumbnail ${pageNumber} failed`, error);
+          console.warn(`Partitura thumbnail ${pageNumber} failed`, error);
         }
       );
       const initialState = this.navigationController.getState();
@@ -442,14 +442,14 @@ export class BetterScoreView extends FileView {
       this.surfaceManager = null;
       this.scoreContainer.empty();
       this.scoreContainer.createDiv({
-        cls: "betterscore-error",
+        cls: "partitura-error",
         text: `Could not open this PDF: ${messageOf(error)}`
       });
     }
   }
 
   private renderToolbar(): void {
-    this.toolbar = this.contentEl.createDiv({cls: "betterscore-toolbar"});
+    this.toolbar = this.contentEl.createDiv({cls: "partitura-toolbar"});
     this.performanceButton = this.addActionButton("maximize", "Enter fullscreen", "",
       () => this.togglePerformanceMode());
     this.viewModeButtons.clear();
@@ -465,17 +465,17 @@ export class BetterScoreView extends FileView {
     this.thumbnailButton = this.addActionButton("panel-left", "Thumbnails", "", () => {
       this.toggleThumbnails();
     });
-    this.thumbnailButton?.addClass("betterscore-thumbnail-toggle");
+    this.thumbnailButton?.addClass("partitura-thumbnail-toggle");
     this.addActionButton("zoom-out", "Zoom out", "Ctrl/⌘ -", () => this.zoomOut());
     this.zoomResetButton = this.addActionButton("scan", "Reset zoom", "Ctrl/⌘ 0", () => {
       this.resetZoom();
     });
     this.addActionButton("zoom-in", "Zoom in", "Ctrl/⌘ +", () => this.zoomIn());
-    this.toolbar.createDiv({cls: "betterscore-toolbar-divider"});
+    this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
     this.addToolButton("pencil", "Pen", "pen");
     this.addToolButton("highlighter", "Marker", "highlighter");
     this.inkStyleButton = this.toolbar.createEl("button", {
-      cls: "clickable-icon betterscore-ink-style",
+      cls: "clickable-icon partitura-ink-style",
       attr: {type: "button", "aria-haspopup": "menu"}
     });
     setIcon(this.inkStyleButton, "palette");
@@ -496,12 +496,12 @@ export class BetterScoreView extends FileView {
       this.showEraserModeMenu(event);
     });
     this.fingerDrawingButton = this.toolbar.createEl("button", {
-      cls: "clickable-icon betterscore-finger-drawing",
+      cls: "clickable-icon partitura-finger-drawing",
       attr: {"aria-label": "Draw with finger", title: "Draw with finger"}
     });
     setIcon(this.fingerDrawingButton, "hand");
     this.fingerDrawingButton.addEventListener("click", () => this.toggleFingerDrawing());
-    this.toolbar.createDiv({cls: "betterscore-toolbar-divider"});
+    this.toolbar.createDiv({cls: "partitura-toolbar-divider"});
     this.undoButton = this.addActionButton("undo-2", "Undo", "Ctrl/⌘ Z", () => this.undo());
     this.redoButton = this.addActionButton(
       "redo-2",
@@ -519,7 +519,7 @@ export class BetterScoreView extends FileView {
       this.audioToggle?.toggleClass("is-active", expanded);
       this.audioToggle?.setAttribute("aria-expanded", String(expanded));
     });
-    this.audioToggle?.addClass("betterscore-audio-toggle");
+    this.audioToggle?.addClass("partitura-audio-toggle");
     this.audioToggle?.setAttribute("aria-expanded", "false");
     if (this.audioToggle) this.audioToggle.disabled = true;
     this.updateToolButtons();
@@ -592,7 +592,7 @@ export class BetterScoreView extends FileView {
     void manager.setZoom(zoom, anchor).then(() => {
       if (manager === this.surfaceManager) this.updateZoomButton();
     }).catch((error: unknown) => {
-      new Notice(`BetterScore could not zoom: ${messageOf(error)}`);
+      new Notice(`Partitura could not zoom: ${messageOf(error)}`);
     });
   }
 
@@ -623,7 +623,7 @@ export class BetterScoreView extends FileView {
     mode: ViewMode
   ): HTMLButtonElement | null {
     const button = this.toolbar?.createEl("button", {
-      cls: "clickable-icon betterscore-view-mode",
+      cls: "clickable-icon partitura-view-mode",
       attr: {"aria-label": label, "data-view-mode": mode, title: label}
     });
     if (!button) return null;
@@ -676,13 +676,13 @@ export class BetterScoreView extends FileView {
     tool: ActiveTool
   ): HTMLButtonElement | null {
     const button = this.toolbar?.createEl("button", {
-      cls: "clickable-icon betterscore-tool",
+      cls: "clickable-icon partitura-tool",
       attr: {"aria-label": label, "data-tool": tool, title: label}
     });
     if (!button) return null;
     setIcon(button, icon);
     if (tool === "pen" || tool === "highlighter") {
-      button.createSpan({cls: "betterscore-ink-swatch", attr: {"aria-hidden": "true"}});
+      button.createSpan({cls: "partitura-ink-swatch", attr: {"aria-hidden": "true"}});
       button.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         this.createInkStyleMenu(tool).showAtMouseEvent(event);
@@ -723,7 +723,7 @@ export class BetterScoreView extends FileView {
       const presets = INK_PRESETS[tool];
       const colorLabel = presets.colors.find((preset) => preset.color === color)?.label;
       const label = `${presets.label} · ${colorLabel ?? color} · ${inkWidthLabel(tool, width)}`;
-      button.style.setProperty("--betterscore-ink-color", color);
+      button.style.setProperty("--partitura-ink-color", color);
       button.setAttribute("aria-label", label);
       button.title = `${label} · Right-click for color and width`;
     }
@@ -777,7 +777,7 @@ export class BetterScoreView extends FileView {
   ): HTMLButtonElement | null {
     const description = shortcut ? `${label} (${shortcut})` : label;
     const button = this.toolbar?.createEl("button", {
-      cls: "clickable-icon betterscore-history-action",
+      cls: "clickable-icon partitura-history-action",
       attr: {"aria-label": description, title: description}
     });
     if (!button) return null;
@@ -820,7 +820,7 @@ export class BetterScoreView extends FileView {
     }
     if (this.annotationGesture || (event.button !== 0 && event.pointerType === "mouse")) return;
     if (!this.annotationsWritable) {
-      new Notice(`BetterScore: ${this.annotationBlockReason}`);
+      new Notice(`Partitura: ${this.annotationBlockReason}`);
       return;
     }
     event.preventDefault();
@@ -1015,7 +1015,7 @@ export class BetterScoreView extends FileView {
 
   private handleKeyboardShortcut(event: KeyboardEvent): void {
     if (this.handleHistoryShortcut(event)) return;
-    if (this.app.workspace.getActiveViewOfType(BetterScoreView) !== this) return;
+    if (this.app.workspace.getActiveViewOfType(PartituraView) !== this) return;
     if (isTextInput(event.target)) return;
     if (event.key === "Escape" && this.performanceMode && !event.defaultPrevented &&
         !this.contentEl.ownerDocument.querySelector(".modal-container, .menu")) {
@@ -1101,7 +1101,7 @@ export class BetterScoreView extends FileView {
   }
 
   private handleHistoryShortcut(event: KeyboardEvent): boolean {
-    if (this.app.workspace.getActiveViewOfType(BetterScoreView) !== this) return false;
+    if (this.app.workspace.getActiveViewOfType(PartituraView) !== this) return false;
     const modifier = event.metaKey || event.ctrlKey;
     if (!modifier || event.altKey) return false;
 
@@ -1185,7 +1185,7 @@ export class BetterScoreView extends FileView {
   }
 
   private reportSaveError(error: unknown): void {
-    new Notice(`BetterScore could not save: ${messageOf(error)}`);
+    new Notice(`Partitura could not save: ${messageOf(error)}`);
   }
 
   private async destroyPdf(): Promise<void> {
@@ -1292,7 +1292,7 @@ class TextAnnotationModal extends Modal {
   }
 
   onOpen(): void {
-    this.contentEl.addClass("betterscore-text-modal");
+    this.contentEl.addClass("partitura-text-modal");
     this.contentEl.createEl("h3", {text: "Add text"});
     const input = this.contentEl.createEl("textarea", {
       attr: {
@@ -1301,7 +1301,7 @@ class TextAnnotationModal extends Modal {
         "aria-label": "Annotation text"
       }
     });
-    const actions = this.contentEl.createDiv({cls: "betterscore-text-actions"});
+    const actions = this.contentEl.createDiv({cls: "partitura-text-actions"});
     const cancel = actions.createEl("button", {text: "Cancel"});
     const add = actions.createEl("button", {cls: "mod-cta", text: "Add text"});
 

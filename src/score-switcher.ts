@@ -12,7 +12,7 @@ export class ScoreSwitcherModal extends FuzzySuggestModal<TFile> {
     this.setPlaceholder("Search PDF scores…");
     this.setInstructions([
       {command: "↑↓", purpose: "navigate"},
-      {command: "↵", purpose: "open in BetterScore"},
+      {command: "↵", purpose: "open in Partitura"},
       {command: "esc", purpose: "close"}
     ]);
   }
@@ -32,13 +32,13 @@ export class ScoreSwitcherModal extends FuzzySuggestModal<TFile> {
 
   renderSuggestion(match: FuzzyMatch<TFile>, element: HTMLElement): void {
     const file = match.item;
-    element.addClass("betterscore-score-suggestion");
+    element.addClass("partitura-score-suggestion");
     element.createDiv({
-      cls: "betterscore-score-suggestion-title",
+      cls: "partitura-score-suggestion-title",
       text: file.basename
     });
     element.createDiv({
-      cls: "betterscore-score-suggestion-path",
+      cls: "partitura-score-suggestion-path",
       text: file.parent?.path || "Vault root"
     });
   }

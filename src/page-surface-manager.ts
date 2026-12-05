@@ -439,7 +439,7 @@ export class PageSurfaceManager {
       if (retained.has(pageNumber)) continue;
       this.desiredPages.delete(pageNumber);
       if (this.cacheOptions.retainRenderedPages) {
-        slot.addClass("betterscore-page-cached");
+        slot.addClass("partitura-page-cached");
         continue;
       }
       this.evictPage(pageNumber);
@@ -519,7 +519,7 @@ export class PageSurfaceManager {
     mode: ViewMode
   ): void {
     const scales = this.scalesForPage(baseViewport, mode);
-    const slot = this.container.createDiv({cls: "betterscore-page betterscore-page-placeholder"});
+    const slot = this.container.createDiv({cls: "partitura-page partitura-page-placeholder"});
     slot.dataset.page = String(pageNumber);
     this.sizeSlot(slot, baseViewport, mode, scales, false);
     this.slots.set(pageNumber, slot);
@@ -547,8 +547,8 @@ export class PageSurfaceManager {
   private applyPagedSlotVisibility(visiblePages: number[]): void {
     const visible = new Set(visiblePages);
     for (const [pageNumber, slot] of this.slots) {
-      slot.toggleClass("betterscore-page-cached", !visible.has(pageNumber));
-      slot.removeClass("betterscore-spread-left", "betterscore-spread-right");
+      slot.toggleClass("partitura-page-cached", !visible.has(pageNumber));
+      slot.removeClass("partitura-spread-left", "partitura-spread-right");
     }
     if (this.layoutState.viewMode === "spread") {
       for (const pageNumber of visiblePages) {
@@ -558,8 +558,8 @@ export class PageSurfaceManager {
           && this.layoutState.spreadOffset === 0
           && pageNumber === 1;
         slot.addClass(rightOnly || visiblePages[1] === pageNumber
-          ? "betterscore-spread-right"
-          : "betterscore-spread-left");
+          ? "partitura-spread-right"
+          : "partitura-spread-left");
       }
     }
     const orderedSlots = Array.from(this.container.children).filter((element) =>
@@ -584,7 +584,7 @@ export class PageSurfaceManager {
       );
     }
     const columns = mode === "spread" ? 2 : 1;
-    const padding = this.container.classList.contains("betterscore-performance-pages")
+    const padding = this.container.classList.contains("partitura-performance-pages")
       ? 0 : this.container.clientWidth <= 600 ? 16 : 32;
     const gap = this.container.clientWidth <= 600 ? 8 : 16;
     const totalWidth = Math.max(160, this.container.clientWidth - padding);
@@ -804,7 +804,7 @@ export class PageSurfaceManager {
   }
 
   private availableContinuousWidth(): number {
-    const padding = this.container.classList.contains("betterscore-performance-pages") ? 0 : 32;
+    const padding = this.container.classList.contains("partitura-performance-pages") ? 0 : 32;
     return Math.max(160, this.container.clientWidth - padding);
   }
 
@@ -836,7 +836,7 @@ export class PageSurfaceManager {
 
   private viewportKey(): string {
     return [this.container.clientWidth, this.container.clientHeight, this.pixelRatio(),
-      this.container.classList.contains("betterscore-performance-pages")].join(":");
+      this.container.classList.contains("partitura-performance-pages")].join(":");
   }
 
   resizeViewport(anchor = this.captureViewportAnchor()): void {
@@ -887,7 +887,7 @@ export class PageSurfaceManager {
 
 class StaleLayoutError extends Error {
   constructor() {
-    super("BetterScore layout changed during page rendering");
+    super("Partitura layout changed during page rendering");
     this.name = "StaleLayoutError";
   }
 }

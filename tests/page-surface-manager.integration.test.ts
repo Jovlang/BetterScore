@@ -169,7 +169,7 @@ for (const viewMode of ["continuous", "single", "spread"] as const) {
       const anchor = manager.captureViewportAnchor();
       container.clientWidth += 128;
       container.clientHeight += 128;
-      container.classes.add("betterscore-performance-pages");
+      container.classes.add("partitura-performance-pages");
       manager.resizeViewport(anchor);
       await flush();
       assert.equal(container.children.find((child) => child.dataset.page === "1"), slot);

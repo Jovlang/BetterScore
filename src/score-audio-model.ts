@@ -1,4 +1,4 @@
-export const audioSidecarSuffix = ".betterscore-audio.json";
+export const audioSidecarSuffix = ".partitura-audio.json";
 export const maxAudioSidecarBytes = 256 * 1024;
 const maxTracks = 100;
 const audioExtension = /\.(mp3|m4a|aac|wav|ogg|opus|flac|caf|mp4|webm)$/i;

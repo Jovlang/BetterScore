@@ -1,9 +1,13 @@
 import {strict as assert} from "node:assert";
 import {test} from "node:test";
-import {parseScoreAudio, relativeAudioPath, resolveAudioPath, serializeScoreAudio} from "../src/score-audio-model";
+import {audioSidecarSuffix, parseScoreAudio, relativeAudioPath, resolveAudioPath, serializeScoreAudio} from "../src/score-audio-model";
 
 const score = "Music/Opera/Brindisi.pdf";
 const fingerprint = "test-pdf";
+
+test("audio sidecars use the Partitura suffix", () => {
+  assert.equal(score + audioSidecarSuffix, "Music/Opera/Brindisi.pdf.partitura-audio.json");
+});
 
 test("audio paths are portable within the vault and preserve Unicode and spaces", () => {
   const path = "Music/Practice/Øving #1.mp3";

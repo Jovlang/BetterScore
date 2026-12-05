@@ -66,7 +66,7 @@ export interface AnnotationDocument {
 }
 
 export function sidecarPath(pdfPath: string): string {
-  return pdfPath.replace(/\.pdf$/i, "") + ".betterscore.json";
+  return pdfPath.replace(/\.pdf$/i, "") + ".partitura.json";
 }
 
 export class SourceFingerprintMismatchError extends Error {
@@ -105,7 +105,7 @@ export function parseAnnotationDocument(
       value.version !== VERSION_WITHOUT_BOOKMARKS &&
       value.version !== SIDECAR_VERSION)
   ) {
-    throw new Error("Unsupported BetterScore annotation format");
+    throw new Error("Unsupported Partitura annotation format");
   }
   if (!isRecord(value.pages)) {
     throw new Error("Annotation sidecar does not match this PDF");
@@ -142,13 +142,13 @@ export function parseAnnotationDocument(
 /** Update only the stored path while preserving fingerprint and annotations. */
 export function rewriteAnnotationSourcePath(json: string, newPath: string): string {
   const value: unknown = JSON.parse(json);
-  if (!isRecord(value)) throw new Error("Invalid BetterScore sidecar");
+  if (!isRecord(value)) throw new Error("Invalid Partitura sidecar");
   if (typeof value.source === "string") {
     value.source = newPath;
   } else if (isRecord(value.source)) {
     value.source.path = newPath;
   } else {
-    throw new Error("Invalid BetterScore source identity");
+    throw new Error("Invalid Partitura source identity");
   }
   return JSON.stringify(value);
 }
@@ -253,7 +253,7 @@ function parseAndValidateSource(
     typeof value.fingerprint !== "string" ||
     typeof value.size !== "number"
   ) {
-    throw new Error("Invalid BetterScore source identity");
+    throw new Error("Invalid Partitura source identity");
   }
   const actual: SourceIdentity = {
     path: value.path,

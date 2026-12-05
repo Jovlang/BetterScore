@@ -1,4 +1,7 @@
 node_modules/
 main.js
 data.json
+*.partitura.json
+*.partitura-audio.json
 *.betterscore.json
+*.betterscore-audio.json

@@ -1,7 +1,7 @@
 {
-  "id": "betterscore",
-  "name": "BetterScore",
-  "version": "0.7.18",
+  "id": "partitura",
+  "name": "Partitura",
+  "version": "0.8.0",
   "minAppVersion": "1.8.7",
   "description": "Read and annotate PDF scores with portable vault-native sidecars.",
   "author": "Jovlang",

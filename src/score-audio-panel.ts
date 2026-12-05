@@ -88,23 +88,23 @@ export class ScoreAudioPanel {
     this.data = this.emptyDocument();
     this.panel = parent;
     this.panel.hidden = true;
-    const controls = this.panel.createDiv({cls: "betterscore-audio-controls"});
-    this.play = controls.createEl("button", {cls: "clickable-icon betterscore-audio-play", attr: {type: "button"}});
+    const controls = this.panel.createDiv({cls: "partitura-audio-controls"});
+    this.play = controls.createEl("button", {cls: "clickable-icon partitura-audio-play", attr: {type: "button"}});
     this.trackTitle = controls.createEl("button", {
-      cls: "betterscore-audio-title", attr: {type: "button", "aria-haspopup": "menu"},
+      cls: "partitura-audio-title", attr: {type: "button", "aria-haspopup": "menu"},
     });
     this.titleText = this.trackTitle.createSpan();
-    setIcon(this.trackTitle.createSpan({cls: "betterscore-audio-chevron"}), "chevron-down");
+    setIcon(this.trackTitle.createSpan({cls: "partitura-audio-chevron"}), "chevron-down");
     this.trackTitle.onclick = () => {
       if (this.data.tracks.length) this.showActions();
       else this.pick();
     };
     this.seek = controls.createEl("input", {
-      cls: "betterscore-audio-seek", type: "range", attr: {min: "0", max: "0", step: "0.1", "aria-label": "Playback position"},
+      cls: "partitura-audio-seek", type: "range", attr: {min: "0", max: "0", step: "0.1", "aria-label": "Playback position"},
     });
-    this.time = controls.createSpan({cls: "betterscore-audio-time"});
+    this.time = controls.createSpan({cls: "partitura-audio-time"});
     this.speed = controls.createEl("button", {
-      cls: "betterscore-audio-speed", text: "100%",
+      cls: "partitura-audio-speed", text: "100%",
       attr: {type: "button", "aria-label": "Playback speed: 100%", "aria-haspopup": "menu"},
     });
     this.speed.onclick = () => this.showSpeeds();
@@ -118,7 +118,7 @@ export class ScoreAudioPanel {
     // Older WebKit versions expose the prefixed pitch control.
     const webkit = this.player as HTMLAudioElement & {webkitPreservesPitch?: boolean};
     if ("webkitPreservesPitch" in webkit) webkit.webkitPreservesPitch = true;
-    this.status = this.panel.createDiv({cls: "betterscore-audio-status", attr: {role: "status"}});
+    this.status = this.panel.createDiv({cls: "partitura-audio-status", attr: {role: "status"}});
     this.player.onerror = () => {
       if (this.player.hasAttribute("src")) this.status.setText("Could not play this file. Check that it has synced and that this device supports its format.");
       this.updateTransport();
